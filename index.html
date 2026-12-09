@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ritme Lari</title>
+<meta name="theme-color" content="#c63d2a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: fokus, sporty, seperti pelatih di pinggir lintasan
+   IDEA: papan skor stadion + lintasan tartan dengan garis lane putih
+   PICTURE: angka timer raksasa di atas blok merah tartan, garis lane sebagai progres km
+   COLOUR & TYPE: tartan #c63d2a dominan, aspal #141414, putih lane; Barlow Condensed untuk angka, Inter untuk teks
+   LAYOUT: satu kolom mobile, navigasi bawah tiga tab (Lari, Plan, Log) */
+:root{color-scheme:light dark;--bg:light-dark(#f6f4f1,#101010);--card:light-dark(#ffffff,#1b1b1b);--ink:light-dark(#141414,#f2efea);--mute:light-dark(#6b6660,#a39d95);--line:light-dark(#e3ded7,#2c2c2c);--red:#c63d2a;--red2:light-dark(#a8301f,#e0563f);--ok:light-dark(#1d7a4c,#4cc58a);--warn:light-dark(#b0620a,#f0a040)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:84px}
+.num{font-family:"Barlow Condensed",Inter,sans-serif;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+h1,h2,h3{margin:0;line-height:1.1}h2{font-size:22px}h3{font-size:17px}
+.wrap{max-width:680px;margin:0 auto;padding:0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}
+button,select,input,textarea{font:inherit;color:inherit}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600;cursor:pointer}
+.btn.pri{background:var(--red);border-color:var(--red);color:#fff}.btn.ghost{background:transparent}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--red2);outline-offset:2px}
+input,select,textarea{min-height:44px;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px}
+label{display:block;font-size:13px;color:var(--mute);font-weight:500}
+label>input,label>select,label>textarea{margin-top:4px;color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.mute{color:var(--mute)}.small{font-size:13px}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;justify-content:space-between;align-items:center;padding:14px 16px 6px;max-width:680px;margin:0 auto}
+.top h1{font-family:"Barlow Condensed",sans-serif;font-size:30px;font-weight:800;letter-spacing:.02em}
+.top h1 span{color:var(--red2)}
+.sync{font-size:12px;color:var(--mute)}
+</style>
+<header class="top"><h1>RITME<span>.</span></h1><span class="row" style="gap:8px"><button class="btn pri small hide" id="bInstall" style="min-height:38px">Instal</button><span class="sync" id="sync">Tersimpan di HP ini</span></span></header>
+
+<!-- ===== LARI ===== -->
+<style>
+.board{background:var(--red);color:#fff;border-radius:18px;padding:18px 16px 14px;position:relative;overflow:hidden;margin-top:8px}
+.board::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 2px),rgba(255,255,255,.14) calc(25% - 2px) 25%);pointer-events:none}
+.board.walk{background:#1f6f8b}.board.warm{background:#5b4a8a}.board.done{background:#2b2b2b}
+.ph{display:flex;justify-content:space-between;align-items:baseline;position:relative}
+.ph b{font-family:"Barlow Condensed",sans-serif;font-size:26px;letter-spacing:.06em}
+.ph span{font-size:14px;opacity:.9}
+.clock{font-size:clamp(76px,24vw,128px);line-height:.95;text-align:center;margin:6px 0 2px;position:relative}
+.sub3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;position:relative;text-align:center}
+.sub3 div{background:rgba(0,0,0,.18);border-radius:10px;padding:6px 4px}
+.sub3 small{display:block;font-size:11px;opacity:.85}
+.sub3 .num{font-size:28px;line-height:1.1}
+.lane{height:10px;background:rgba(255,255,255,.22);border-radius:6px;margin-top:12px;position:relative;overflow:hidden}
+.lane i{position:absolute;inset:0 auto 0 0;background:#fff;width:0;border-radius:6px;transition:width .4s}
+.lane em{position:absolute;top:0;bottom:0;width:3px;background:#141414;opacity:.75;left:0}
+.ctrl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.ctrl .btn{min-height:58px;font-size:17px}
+.lapbtn{width:100%;min-height:72px!important;font-size:22px!important;margin-top:8px;font-family:"Barlow Condensed",sans-serif;letter-spacing:.04em}
+.cue{border-left:4px solid var(--red);padding:8px 12px;background:var(--card);border-radius:8px;margin-top:10px;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-size:12px;color:var(--mute);font-weight:600;padding:6px 4px;border-bottom:1px solid var(--line)}
+td{padding:7px 4px;border-bottom:1px solid var(--line)}
+td.r,th.r{text-align:right;white-space:nowrap}
+.good{color:var(--ok);font-weight:600}.bad{color:var(--warn);font-weight:600}
+</style>
+<style>
+details.ck{background:var(--card);border:1px solid var(--line);border-radius:14px;margin:8px 0 12px}
+details.ck>summary{list-style:none;cursor:pointer;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:56px}
+details.ck>summary::-webkit-details-marker{display:none}
+details.ck>summary b{font-size:16px}
+.badge{font-size:13px;font-weight:700;padding:5px 10px;border-radius:999px;background:var(--bg);color:var(--mute);white-space:nowrap}
+.z-g{background:#1d7a4c!important;color:#fff!important}.z-y{background:#e0a030!important;color:#141414!important}.z-o{background:#d9682b!important;color:#fff!important}.z-r{background:#b3261e!important;color:#fff!important}.z-x{background:#141414!important;color:#fff!important}
+.ckb{padding:0 16px 16px}
+.verdict{border-radius:12px;padding:14px;margin-top:12px}
+.verdict h3{font-size:20px}.verdict ul{margin:8px 0 0;padding-left:18px}.verdict li{margin:3px 0}
+</style>
+<main class="wrap" id="v-lari">
+  <details class="ck" id="ckBox">
+    <summary><b>Cek kesiapan hari ini</b><span class="badge" id="ckBadge">Belum dicek</span></summary>
+    <div class="ckb">
+      <p class="small mute" style="margin:0 0 10px">Isi sebelum lari. Hasilnya menyesuaikan pace, batas HR, jarak dan pola lari-jalan. Ini panduan umum, bukan diagnosis.</p>
+      <div class="grid">
+        <label>Tidur semalam (jam)<input id="cSleep" inputmode="decimal" placeholder="7"></label>
+        <label>Jaga malam / tidur terpotong<select id="cShift"><option value="0">Tidak</option><option value="1">Ya</option></select></label>
+        <label>HR istirahat pagi ini<input id="cRhr" inputmode="numeric" placeholder="60"></label>
+        <label>HR istirahat normalmu<input id="cBase" inputmode="numeric" placeholder="60"></label>
+        <label>Pegal otot kaki<select id="cSore"><option value="0">Tidak ada</option><option value="1">Ringan</option><option value="2">Sedang</option><option value="3">Berat</option></select></label>
+        <label>Nyeri sendi/tulang<select id="cPain"><option value="0">Tidak ada</option><option value="1">Ringan, jalan normal</option><option value="9">Tajam / membuat pincang</option></select></label>
+        <label>Gejala sakit<select id="cIll"><option value="0">Tidak ada</option><option value="1">Ringan di atas leher (pilek, bersin)</option><option value="9">Demam, nyeri badan, batuk dada, diare</option></select></label>
+        <label>Dada & kepala<select id="cCard"><option value="0">Normal</option><option value="9">Nyeri dada, berdebar, atau pusing</option></select></label>
+        <label>Stres / lelah mental<select id="cStress"><option value="0">Rendah</option><option value="1">Sedang</option><option value="2">Tinggi</option></select></label>
+        <label>Warna urin pagi<select id="cUrine"><option value="0">Pucat / bening</option><option value="1">Kuning</option><option value="2">Kuning gelap</option></select></label>
+        <label>Sudah makan & minum<select id="cFed"><option value="1">Sudah</option><option value="0">Belum</option></select></label>
+        <label>Suhu udara (°C)<input id="cTemp" inputmode="decimal" placeholder="27"></label>
+        <label>Kelembapan (%)<input id="cRh" inputmode="numeric" placeholder="80"></label>
+        <label>Matahari saat lari<select id="cSun"><option value="0">Belum terbit / teduh / mendung</option><option value="1">Terik langsung</option></select></label>
+        <label>WBGT dari aplikasi cuaca (opsional)<input id="cWbgt" inputmode="decimal" placeholder="kosongkan jika tidak ada"></label>
+      </div>
+      <p class="small mute" id="cHard" style="margin:10px 0 0;line-height:1.9"></p>
+      <details class="small mute" style="margin-top:6px"><summary>Dasar klasifikasi panas</summary><p style="margin:6px 0">Bendera WBGT mengikuti ACSM Position Stand 2007 (Armstrong dkk., Med Sci Sports Exerc 39:556–572): hijau &lt;18°C, kuning 18–23°C, merah 23–28°C, hitam &gt;28°C. Saat terik dipakai rumus sWBGT ACSM/Biro Meteorologi Australia (0,567·Ta + 0,393·e + 3,94), yang mengasumsikan radiasi cukup tinggi. Saat teduh atau sebelum matahari terbit dipakai WBGT teduh (0,7·Tw + 0,3·Ta, Tw dari rumus Stull). Keduanya estimasi; angka WBGT terukur lebih akurat.</p></details>
+      <div id="cOut"></div>
+      <div class="row" style="margin-top:12px"><button class="btn pri" id="cApply">Terapkan ke Lari</button><button class="btn" id="cSave">Simpan cek saja</button></div>
+    </div>
+  </details>
+  <label style="margin-top:6px">Plan aktif
+    <select id="runPlan"></select>
+  </label>
+  <div class="grid" style="margin-top:10px">
+    <label>Mode km<select id="kmMode"><option value="gps">GPS HP (otomatis)</option><option value="btn">Tombol manual</option></select></label>
+    <label>Sensor HR<button class="btn" id="bHr" style="width:100%;margin-top:4px">Hubungkan HR</button></label>
+  </div>
+  <p class="small mute" id="sensSt" style="margin:6px 0 0">GPS: siap saat Mulai · HR: tidak terhubung</p>
+  <section class="board" id="board">
+    <div class="ph"><b id="phase">SIAP</b><span id="phaseLeft">Tekan Mulai</span></div>
+    <div class="clock num" id="clock">0:00</div>
+    <div class="sub3">
+      <div><small>Km ke</small><span class="num" id="kmNow">1</span></div>
+      <div><small>Target pace</small><span class="num" id="tPace">–</span></div>
+      <div><small id="hrLbl">HR maks</small><span class="num" id="tHr">–</span></div>
+    </div>
+    <div class="lane" title="Progres km (putih) dan posisi menurut plan (garis gelap)"><i id="laneFill"></i><em id="laneGhost"></em></div>
+    <div class="row small" style="justify-content:space-between;margin-top:6px;position:relative;opacity:.92">
+      <span id="kmTime">Waktu km ini 0:00</span><span id="ghost">Plan: km 0,0</span>
+    </div>
+  </section>
+  <div class="ctrl">
+    <button class="btn pri" id="bStart">Mulai</button>
+    <button class="btn" id="bPause" disabled>Jeda</button>
+    <button class="btn" id="bStop" disabled>Selesai</button>
+  </div>
+  <button class="btn lapbtn" id="bLap" disabled>+ KM SELESAI</button>
+  <div id="cueBox"></div>
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><h3>Panduan suara</h3><button class="btn ghost small" id="vTest">Tes suara</button></div>
+    <div class="grid" style="margin-top:10px">
+      <label>Suara<select id="vOn"><option value="1">Aktif</option><option value="0">Mati</option></select></label>
+      <label>Update berkala<select id="vEvery"><option value="0">Mati</option><option value="3">Tiap 3 menit</option><option value="5">Tiap 5 menit</option><option value="10">Tiap 10 menit</option></select></label>
+      <label>Km menurut plan (mode tombol)<select id="vAuto"><option value="1">Umumkan</option><option value="0">Hanya saat tombol km</option></select></label>
+      <label>Kecepatan bicara<select id="vRate"><option value="0.9">Pelan</option><option value="1">Normal</option><option value="1.15">Cepat</option></select></label>
+    </div>
+    <p class="small mute" style="margin:8px 0 0">Setiap km: split, selisih dari target, waktu total, target pace dan batas HR km berikutnya. Kalau sensor HR terhubung, suara menyebut HR live dan memperingatkan saat HR melewati batas.</p>
+  </div>
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><h3>Split</h3><span class="small mute" id="nextCue">Pengingat: –</span></div>
+    <table><thead><tr><th>Km</th><th class="r">Split</th><th class="r">Target</th><th class="r">Selisih</th><th class="r">HR</th></tr></thead><tbody id="splits"><tr><td colspan="5" class="mute small">Ketuk "+ KM SELESAI" setiap melewati 1 km (lihat jam atau Strava).</td></tr></tbody></table>
+  </div>
+  <p class="small mute">Bunyi, getar dan suara aktif setelah kamu menekan Mulai. Biarkan layar menyala: saat layar terkunci, HP bisa menunda pengingat. Mode GPS mencatat km otomatis dan merekam rute. Browser menghentikan GPS saat layar mati, jadi biarkan layar menyala (aplikasi menahan layar tetap hidup).</p>
+</main>
+
+<!-- ===== PLAN ===== -->
+<style>
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scroll-snap-type:x mandatory}
+.chip{flex:none;scroll-snap-align:start;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:14px;cursor:pointer}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.kt input{min-height:38px;padding:4px 8px;text-align:right}
+.kt td{padding:4px}
+.tot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px;text-align:center}
+.tot div{background:var(--bg);border-radius:10px;padding:8px}
+.tot .num{font-size:26px;display:block}
+</style>
+<main class="wrap hide" id="v-plan">
+  <h2 style="margin-top:8px">Plan lari</h2>
+  <p class="small mute" style="margin:4px 0 8px">Template dari program kita ada di depan. Ketuk untuk melihat, ubah angkanya, lalu simpan sebagai plan sendiri.</p>
+  <div class="chips" id="planChips"></div>
+
+  <div class="card">
+    <h3>Buat dari target</h3>
+    <div class="grid" style="margin-top:10px">
+      <label>Jarak (km)<input id="gDist" inputmode="decimal" value="7"></label>
+      <label>Pace rata-rata<input id="gPace" value="8:00" placeholder="mm:ss"></label>
+      <label>Strategi<select id="gStrat"><option value="neg">Negative split</option><option value="even">Even</option><option value="pos">Positive split</option></select></label>
+      <label>Selisih awal–akhir (detik/km)<input id="gSpread" inputmode="numeric" value="30"></label>
+      <label>HR maks awal<input id="gHr1" inputmode="numeric" value="150"></label>
+      <label>HR maks akhir<input id="gHr2" inputmode="numeric" value="170"></label>
+    </div>
+    <button class="btn" id="bGen" style="margin-top:10px;width:100%">Hitung pace per km</button>
+  </div>
+
+  <div class="card" id="editor">
+    <label>Nama plan<input id="pName"></label>
+    <div class="grid" style="margin-top:10px">
+      <label>Lari (menit, 0 = terus)<input id="pRun" inputmode="numeric"></label>
+      <label>Jalan (menit)<input id="pWalk" inputmode="numeric"></label>
+      <label>Pemanasan (menit)<input id="pWarm" inputmode="numeric"></label>
+      <label>Minum tiap (menit)<input id="pDrink" inputmode="numeric"></label>
+      <label>Gel pertama (menit, 0 = tidak)<input id="pFuel1" inputmode="numeric"></label>
+      <label>Gel berikutnya tiap (menit)<input id="pFuelN" inputmode="numeric"></label>
+    </div>
+    <table class="kt" style="margin-top:12px"><thead><tr><th>Km</th><th class="r">Pace</th><th class="r">HR maks</th><th class="r">Waktu</th></tr></thead><tbody id="kmRows"></tbody></table>
+    <div class="tot">
+      <div><small class="mute">Jarak</small><span class="num" id="sDist">–</span></div>
+      <div><small class="mute">Estimasi selesai</small><span class="num" id="sTime">–</span></div>
+      <div><small class="mute">Pace rata-rata</small><span class="num" id="sPace">–</span></div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn pri" id="bSave">Simpan plan</button>
+      <button class="btn" id="bUse">Pakai di Lari</button>
+      <button class="btn ghost" id="bDel">Hapus</button>
+    </div>
+    <p class="small mute" id="pNote" style="margin:8px 0 0"></p>
+  </div>
+</main>
+
+<!-- ===== LOG ===== -->
+<style>
+.fig{position:relative;min-height:220px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.kpi div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}
+.kpi .num{font-size:clamp(22px,7vw,30px);display:block;line-height:1.1}
+.kpi small{font-size:12px;color:var(--mute)}
+.loglist .it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.loglist .it b{font-size:15px}
+.loglist .m{font-size:13px;color:var(--mute)}
+.x{min-height:36px;min-width:44px;border:0;background:transparent;color:var(--mute);cursor:pointer;font-size:13px}
+</style>
+<main class="wrap hide" id="v-log">
+  <h2 style="margin-top:8px">Log &amp; efisiensi</h2>
+  <div class="kpi" style="margin-top:10px">
+    <div><small>EF terakhir</small><span class="num" id="kEf">–</span><small id="kEfD"></small></div>
+    <div><small>HR rata-rata</small><span class="num" id="kHr">–</span><small id="kHrD"></small></div>
+    <div><small>Drift</small><span class="num" id="kDr">–</span><small>target &lt; 5%</small></div>
+  </div>
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><h3>Tren Efficiency Factor</h3><span class="small mute">makin tinggi makin efisien</span></div>
+    <div class="fig"><svg id="chart" role="img" aria-label="Grafik EF per lari"></svg></div>
+  </div>
+  <div class="card">
+    <h3 id="fTitle">Catat lari</h3>
+    <div class="grid" style="margin-top:10px">
+      <label>Tanggal<input id="fDate" type="date"></label>
+      <label>Jarak (km)<input id="fDist" inputmode="decimal" placeholder="7.10"></label>
+      <label>Waktu bergerak<input id="fDur" placeholder="57:54"></label>
+      <label>HR rata-rata<input id="fHr" inputmode="numeric" placeholder="157"></label>
+      <label>HR paruh 1 (opsional)<input id="fH1" inputmode="numeric"></label>
+      <label>HR paruh 2 (opsional)<input id="fH2" inputmode="numeric"></label>
+      <label>Rasa berat (RPE 1–10)<input id="fRpe" inputmode="numeric"></label>
+      <label>Sepatu<input id="fShoe" placeholder="Novablast 5"></label>
+    </div>
+    <label style="margin-top:10px">Catatan (tidur, minum, suhu)<textarea id="fNote" rows="2"></textarea></label>
+    <p class="small" id="fCalc" style="margin:8px 0"></p>
+    <div class="row"><button class="btn pri" id="bLog">Simpan ke log</button><button class="btn ghost" id="bClr">Kosongkan</button></div>
+  </div>
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><h3>Riwayat</h3><button class="btn ghost small hide" id="bSeed">Isi 28 Nov &amp; 5 Des</button></div>
+    <div class="loglist" id="logList"></div>
+  </div>
+  <div class="card">
+    <h3>Cadangan data</h3>
+    <p class="small mute" style="margin:6px 0 10px">Data aplikasi ini tersimpan di HP. Unduh cadangan secara berkala, misalnya sebelum ganti HP.</p>
+    <div class="row"><button class="btn" id="bBak">Unduh cadangan</button><label class="btn" style="display:inline-flex;align-items:center;color:var(--ink);font-size:16px">Pulihkan<input type="file" id="bRes" accept=".json,application/json" style="display:none"></label></div>
+    <p class="small" id="bakMsg" style="margin:8px 0 0"></p>
+  </div>
+</main>
+
+<!-- ===== RUTE ===== -->
+<style>
+.drop{display:block;border:2px dashed var(--line);border-radius:14px;padding:18px;text-align:center;cursor:pointer;background:var(--card)}
+.drop b{display:block;font-size:17px;color:var(--ink)}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.map{position:relative;aspect-ratio:4/3;background:light-dark(#efe9e1,#181818);border-radius:12px;overflow:hidden;margin-top:10px}
+.map svg{position:absolute;inset:0;width:100%;height:100%}
+.prof{position:relative;height:150px;margin-top:10px}.prof svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:6px}
+.legend i{display:inline-block;width:70px;height:6px;border-radius:3px;background:linear-gradient(90deg,#2f6fb0,#e0a030,#c63d2a);vertical-align:middle;margin:0 6px}
+.kp6{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.kp6 div{background:var(--bg);border-radius:10px;padding:8px}.kp6 small{font-size:12px;color:var(--mute);display:block}.kp6 .num{font-size:clamp(19px,5.6vw,24px);white-space:nowrap;display:block}.kp6 em{font-style:normal;font-size:12px;color:var(--mute)}
+.rlist{display:grid;gap:10px}
+.rit{display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:12px}
+.rit svg{width:72px;height:56px;background:light-dark(#efe9e1,#181818);border-radius:8px}
+</style>
+<main class="wrap hide" id="v-rute">
+  <h2 style="margin-top:8px">Rute &amp; track terukur</h2>
+  <p class="small mute" style="margin:4px 0 10px">Rekam lari dengan jam atau Strava, lalu impor file GPX atau TCX-nya di sini. Split, elevasi, HR, EF dan drift dihitung dari data GPS yang sebenarnya.</p>
+  <label class="drop" for="gpxIn"><b>Impor file GPX atau TCX</b><span class="small mute">Ketuk untuk memilih file .gpx / .tcx dari HP</span><input type="file" id="gpxIn" accept=".gpx,.tcx,application/gpx+xml,application/vnd.garmin.tcx+xml,application/xml,text/xml"></label>
+  <details class="small mute" style="margin-top:8px"><summary>Cara mengambil file GPX</summary>
+    <p style="margin:6px 0">Strava: buka aktivitas di browser (strava.com, bukan aplikasi), ketuk ikon titik tiga, pilih Export GPX.<br>Garmin Connect: buka aktivitas di connect.garmin.com, ketuk ikon roda gigi, pilih Export to TCX (atau GPX).<br>File dari jam Garmin biasanya sudah membawa data HR.</p>
+  </details>
+  <p class="small" id="gMsg" style="margin:8px 0 0"></p>
+
+  <div class="card hide" id="gCard">
+    <div class="row" style="justify-content:space-between"><h3 id="gName">Lari</h3><span class="small mute" id="gDate"></span></div>
+    <div class="kp6" id="gKpi"></div>
+    <div class="map"><svg id="gMap" role="img" aria-label="Peta bentuk rute"></svg></div>
+    <div class="legend" id="gLeg"><span>Mulai ● · Selesai ■</span><span>lambat<i></i>cepat</span></div>
+    <div class="prof"><svg id="gProf" role="img" aria-label="Profil elevasi dan HR"></svg></div>
+    <div class="legend"><span><span style="color:var(--mute)">▬</span> elevasi</span><span><span style="color:#c63d2a">▬</span> HR</span></div>
+    <table style="margin-top:10px" id="gSplitT"><thead><tr><th>Km</th><th class="r">Pace</th><th class="r">HR</th><th class="r">Elev</th></tr></thead><tbody id="gSplits"></tbody></table>
+    <div class="row" style="margin-top:12px">
+      <button class="btn pri" id="gLog">Simpan ke log</button>
+      <button class="btn" id="gSaveR">Simpan sebagai rute</button>
+      <button class="btn ghost" id="gPlan">Buat plan untuk jarak ini</button>
+      <button class="btn ghost" id="gGpx">Unduh GPX</button>
+    </div>
+    <label class="hide" id="gNameWrap" style="margin-top:10px">Nama rute<input id="gRName"></label>
+  </div>
+
+  <div class="card">
+    <h3>Rute tersimpan</h3>
+    <div class="rlist" id="rList" style="margin-top:10px"></div>
+  </div>
+</main>
+
+<style>
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav.tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:62px;text-decoration:none;color:var(--mute);font-weight:600;font-size:13px}
+nav.tabs a b{font-family:"Barlow Condensed",sans-serif;font-size:20px;letter-spacing:.04em}
+nav.tabs a.on{color:var(--red2);box-shadow:inset 0 3px 0 var(--red2)}
+</style>
+<nav class="tabs"><a href="#lari" data-v="lari"><b>LARI</b>timer</a><a href="#plan" data-v="plan"><b>PLAN</b>pace per km</a><a href="#rute" data-v="rute"><b>RUTE</b>GPX</a><a href="#log" data-v="log"><b>LOG</b>EF &amp; drift</a></nav>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pt=s=>{s=String(s||'').trim();if(!s)return NaN;const p=s.split(':').map(Number);if(p.some(isNaN))return NaN;return p.length==3?p[0]*3600+p[1]*60+p[2]:p.length==2?p[0]*60+p[1]:p[0]*60};
+const ft=t=>{if(!isFinite(t))return '–';t=Math.max(0,Math.round(t));const h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0')};
+const fn=(x,d=1)=>isFinite(x)?x.toFixed(d).replace('.',','):'–';
+const num=s=>parseFloat(String(s).replace(',','.'));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const uid=()=>Math.random().toString(36).slice(2,9);
+
+/* --- template dari program --- */
+const K=(paces,hrs)=>paces.map((p,i)=>({p:pt(p),h:hrs[i]}));
+const PRESETS=[
+ {id:'t12',tpl:1,name:'Minggu 1–2 · Negative split',dist:7,run:0,walk:0,warm:10,drink:20,fuel1:0,fuelN:0,kms:K(['8:15','8:15','8:15','8:00','8:00','7:50','7:50'],[150,150,150,160,160,170,170])},
+ {id:'t34',tpl:1,name:'Minggu 3–4 · Negative split',dist:7,run:0,walk:0,warm:10,drink:20,fuel1:0,fuelN:0,kms:K(['8:10','8:10','8:05','7:55','7:50','7:45','7:40'],[150,150,150,160,160,170,170])},
+ {id:'t56',tpl:1,name:'Minggu 5–6 · Negative split',dist:7,run:0,walk:0,warm:10,drink:20,fuel1:0,fuelN:0,kms:K(['8:05','8:05','8:00','7:50','7:45','7:40','7:35'],[150,150,150,160,160,170,170])},
+ {id:'tez',tpl:1,name:'Easy 7 km · pemulihan',dist:7,run:0,walk:0,warm:10,drink:20,fuel1:0,fuelN:0,kms:K(Array(7).fill('9:00'),Array(7).fill(150))},
+ {id:'tpos',tpl:1,name:'Positive split terkontrol',dist:7,run:0,walk:0,warm:10,drink:20,fuel1:0,fuelN:0,kms:K(['7:45','7:45','7:50','7:55','8:00','8:05','8:10'],[160,160,162,165,168,170,170])},
+ {id:'t16',tpl:1,name:'Long run 16 km · lari-jalan',dist:16,run:8,walk:1,warm:10,drink:15,fuel1:45,fuelN:35,kms:K([...Array(4).fill('9:20'),...Array(4).fill('9:05'),...Array(4).fill('9:00'),...Array(4).fill('8:50')],[...Array(4).fill(145),...Array(4).fill(150),...Array(4).fill(155),...Array(4).fill(165)])}
+];
+
+/* --- penyimpanan: db per orang, cadangan localStorage --- */
+let S={plans:[],runs:[],routes:[],checks:[],today:null,rhrBase:null,voice:{on:1,every:5,auto:1,rate:1},active:'t12'};
+const LK='ritme.v1';
+try{const j=JSON.parse(localStorage.getItem(LK)||'null');if(j&&typeof j=='object')S=Object.assign(S,j)}catch(e){}
+let ref=null,dbReady=false,writing=false,again=false,tmr=0;
+function persist(){
+  try{localStorage.setItem(LK,JSON.stringify(S))}catch(e){}
+  if(!ref||!dbReady)return;
+  clearTimeout(tmr);tmr=setTimeout(push,400);
+}
+async function push(){
+  if(writing){again=true;return}
+  writing=true;
+  try{await ref.set(JSON.parse(JSON.stringify(S)));$('sync').textContent='Tersimpan di akunmu'}
+  catch(e){$('sync').textContent='Gagal menyimpan ke akun, tersimpan di perangkat'}
+  writing=false;if(again){again=false;push()}
+}
+(async()=>{
+  try{
+    const db=await claude.use('db'),user=await claude.use('user');
+    if(!db||!user)return;
+    const id=await user.id();if(!id)return;
+    ref=db.collection('data/users/'+id).doc('ritme');
+    const to=setTimeout(()=>{$('sync').textContent='Akun lambat merespons, tersimpan di perangkat'},10000);
+    ref.onSnapshot(snap=>{
+      clearTimeout(to);
+      if(snap.exists){
+        const d=snap.data();
+        S={plans:Array.isArray(d.plans)?d.plans.map(x=>({...x,kms:(x.kms||[]).map(k=>({...k}))})):[],runs:Array.isArray(d.runs)?d.runs.map(x=>({...x})):[],routes:Array.isArray(d.routes)?d.routes.map(x=>({...x,pts:(x.pts||[]).map(p=>[...p])})):[],checks:Array.isArray(d.checks)?d.checks.map(x=>({...x})):[],today:d.today?JSON.parse(JSON.stringify(d.today)):null,rhrBase:d.rhrBase||null,voice:d.voice?{...d.voice}:{on:1,every:5,auto:1,rate:1},active:d.active||'t12'};
+        try{localStorage.setItem(LK,JSON.stringify(S))}catch(e){}
+        dbReady=true;$('sync').textContent='Tersimpan di akunmu';renderAll();
+      }else if(!snap.metadata||!snap.metadata.fromCache){
+        dbReady=true;$('sync').textContent='Tersimpan di akunmu';
+        if(S.plans.length||S.runs.length||(S.routes||[]).length||(S.checks||[]).length)push();
+      }
+    },()=>{clearTimeout(to);$('sync').textContent='Tersimpan di perangkat ini'});
+  }catch(e){}
+})();
+
+const todayPlan=()=>S.today&&S.today.date==today()&&S.today.plan?S.today.plan:null;
+const allPlans=()=>[...(todayPlan()?[todayPlan()]:[]),...PRESETS,...S.plans];
+const getPlan=id=>allPlans().find(p=>p.id==id)||PRESETS[0];
+const segLen=(p,i)=>i<p.kms.length-1?1:Math.max(.01,+(p.dist-(p.kms.length-1)).toFixed(3));
+
+/* ================= PLAN ================= */
+let ed=null,delArm=false;
+function loadEditor(p){ed=JSON.parse(JSON.stringify(p));delArm=false;renderEditor();renderChips()}
+function renderChips(){
+  $('planChips').innerHTML=allPlans().map(p=>`<button class="chip ${ed&&ed.id==p.id?'on':''}" data-id="${esc(p.id)}">${p.tpl?'':'★ '}${esc(p.name)}</button>`).join('');
+}
+function renderEditor(){
+  const p=ed;$('pName').value=p.name;$('pRun').value=p.run;$('pWalk').value=p.walk;$('pWarm').value=p.warm;$('pDrink').value=p.drink;$('pFuel1').value=p.fuel1;$('pFuelN').value=p.fuelN;
+  let cum=0;
+  $('kmRows').innerHTML=p.kms.map((k,i)=>{const L=segLen(p,i);cum+=k.p*L;return `<tr><td>${i<p.kms.length-1?i+1:fn(p.dist,2).replace(/,?0+$/,'')}${L<1?' <span class="small mute">('+fn(L,2)+')</span>':''}</td><td class="r"><input data-i="${i}" data-k="p" value="${ft(k.p)}" aria-label="Pace km ${i+1}"></td><td class="r"><input data-i="${i}" data-k="h" inputmode="numeric" value="${k.h}" aria-label="HR maks km ${i+1}"></td><td class="r num" style="font-size:18px">${ft(cum)}</td></tr>`}).join('');
+  $('sDist').textContent=fn(p.dist,2).replace(/,?0+$/,'')+' km';$('sTime').textContent=ft(cum);$('sPace').textContent=ft(cum/p.dist);
+  $('bDel').classList.toggle('hide',!!p.tpl);$('bDel').textContent='Hapus';
+  $('pNote').textContent=p.tpl?'Ini template. Mengubah lalu menyimpan akan membuat plan baru milikmu.':'';
+}
+$('planChips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)loadEditor(getPlan(b.dataset.id))});
+$('kmRows').addEventListener('change',e=>{const t=e.target,i=+t.dataset.i;if(!ed||isNaN(i))return;
+  if(t.dataset.k=='p'){const v=pt(t.value);if(v>120&&v<1800)ed.kms[i].p=v}else{const v=parseInt(t.value);if(v>80&&v<220)ed.kms[i].h=v}
+  renderEditor()});
+function readMeta(){const n=(id,d)=>{const v=parseInt($(id).value);return isNaN(v)||v<0?d:v};
+  ed.name=$('pName').value.trim()||'Plan tanpa nama';ed.run=n('pRun',0);ed.walk=n('pWalk',0);ed.warm=n('pWarm',0);ed.drink=n('pDrink',0);ed.fuel1=n('pFuel1',0);ed.fuelN=n('pFuelN',0)}
+$('bGen').onclick=()=>{
+  const d=num($('gDist').value),pc=pt($('gPace').value),sp=parseInt($('gSpread').value)||0,h1=parseInt($('gHr1').value)||150,h2=parseInt($('gHr2').value)||h1,st=$('gStrat').value;
+  if(!(d>0&&d<=60)||!(pc>120)){$('pNote').textContent='Isi jarak (km) dan pace dalam format mm:ss.';return}
+  const n=Math.ceil(d-1e-9),kms=[];
+  for(let i=0;i<n;i++){const f=n>1?i/(n-1):0;const off=st=='even'?0:sp*(.5-f)*(st=='neg'?1:-1);kms.push({p:Math.round(pc+off),h:Math.round(h1+(h2-h1)*f)})}
+  const lbl={neg:'Negative split',even:'Even',pos:'Positive split'}[st];
+  loadEditor({id:'new',name:`${fn(d,1).replace(',0','')} km · ${lbl} @ ${ft(pc)}`,dist:d,run:0,walk:0,warm:10,drink:d>9?15:20,fuel1:d>9?45:0,fuelN:d>9?35:0,kms});
+  $('editor').scrollIntoView({behavior:'smooth',block:'start'});
+};
+$('bSave').onclick=()=>{readMeta();const p=JSON.parse(JSON.stringify(ed));delete p.tpl;
+  const i=S.plans.findIndex(x=>x.id==p.id);if(i<0||ed.tpl||p.id=='new'){p.id=uid();S.plans.push(p)}else S.plans[i]=p;
+  persist();loadEditor(p);$('pNote').textContent='Plan tersimpan.';renderRunSel()};
+$('bUse').onclick=()=>{readMeta();if(ed.id=='new'||(!ed.tpl&&!S.plans.some(x=>x.id==ed.id)))$('bSave').onclick();S.active=ed.id;persist();renderRunSel();location.hash='lari'};
+$('bDel').onclick=()=>{if(ed.tpl)return;if(!delArm){delArm=true;$('bDel').textContent='Ketuk lagi untuk hapus';return}
+  S.plans=S.plans.filter(x=>x.id!=ed.id);if(S.active==ed.id)S.active='t12';persist();loadEditor(PRESETS[0]);renderRunSel()};
+
+/* ================= LARI ================= */
+const R={on:false,paused:false,t0:0,pauseAt:0,pausedMs:0,laps:[],fired:{},plan:null,phase:''};
+let AC=null,wake=null,tick=0;
+function renderRunSel(){
+  $('runPlan').innerHTML=allPlans().map(p=>`<option value="${esc(p.id)}" ${p.id==S.active?'selected':''}>${esc(p.name)}</option>`).join('');
+  if(!R.on){R.plan=getPlan(S.active);paint()}
+}
+$('runPlan').onchange=e=>{S.active=e.target.value;persist();if(!R.on){R.plan=getPlan(S.active);paint()}};
+function beep(f=880,ms=180,n=1){if(!AC)return;try{for(let i=0;i<n;i++){const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+i*(ms/1000+.12);o.frequency.value=f;o.connect(g);g.connect(AC.destination);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.5,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+ms/1000);o.start(t);o.stop(t+ms/1000+.02)}}catch(e){}}
+let lastSay=0,idVoice=null;
+function pickVoice(){try{const v=speechSynthesis.getVoices();idVoice=v.find(x=>/^id/i.test(x.lang))||null}catch(e){}}
+try{if('speechSynthesis' in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}}catch(e){}
+function say(t,urgent){const V=S.voice||{};if(V.on===0)return;try{if('speechSynthesis' in window){if(urgent)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='id-ID';if(idVoice)u.voice=idVoice;u.rate=+V.rate||1;speechSynthesis.speak(u);lastSay=Date.now()}}catch(e){}}
+const sT=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),d=s%60;return (h?h+' jam ':'')+(m?m+' menit ':'')+(d&&!h?d+' detik':'').trim()||'0 detik'};
+const sP=s=>{s=Math.round(s);return Math.floor(s/60)+' menit'+(s%60?' '+s%60+' detik':'')};
+const sD=d=>Math.abs(d)<=3?'sesuai target':Math.abs(Math.round(d))+' detik '+(d>0?'lebih lambat':'lebih cepat')+' dari target';
+function nextInfo(p,i){if(i>=p.kms.length)return '';const n=p.kms[i],c=p.kms[i-1];return (c&&n.p!=c.p?'Pace berubah. ':'')+'Kilometer '+(i+1)+': target '+sP(n.p)+', H R di bawah '+n.h+'.'}
+function buzz(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
+function cue(text,f,n,vib){beep(f,200,n);buzz(vib);say(text);$('cueBox').innerHTML=`<div class="cue">${esc(text)}</div>`}
+async function lock(){try{if('wakeLock' in navigator&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null})}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible'&&R.on&&!R.paused){lock();step()}});
+const elapsed=()=>R.on?((R.paused?R.pauseAt:Date.now())-R.t0-R.pausedMs)/1000:0;
+function planAt(p,t){let c=0;for(let i=0;i<p.kms.length;i++){const L=segLen(p,i),d=p.kms[i].p*L;if(t<c+d)return (i)+(t-c)/p.kms[i].p;c+=d}return p.dist}
+function step(){
+  const p=R.plan,E=elapsed(),W=(p.warm||0)*60,M=E-W;
+  let ph,left;
+  if(!R.on){ph='SIAP';left='Tekan Mulai'}
+  else if(M<0){ph='PEMANASAN';left='Mulai lari dalam '+ft(-M)}
+  else if(p.run>0&&p.walk>0){const cyc=(p.run+p.walk)*60,pos=M%cyc;if(pos<p.run*60){ph='LARI';left='Jalan dalam '+ft(p.run*60-pos)}else{ph='JALAN';left='Lari lagi dalam '+ft(cyc-pos)}}
+  else{ph='LARI';left='Lari terus'}
+  if(R.on&&!R.paused){
+    if(R.phase&&ph!=R.phase){if(ph=='LARI')cue(R.phase=='PEMANASAN'?'Pemanasan selesai. Mulai lari. Kilometer 1: target '+sP(p.kms[0].p)+', H R di bawah '+p.kms[0].h+'.':'Lari lagi. Waktu '+sT(M)+'.',988,2,[200,100,200]);if(ph=='JALAN')cue('Jalan '+p.walk+' menit. Tarik napas. Waktu '+sT(M)+'.',660,2,[400])}
+    if(M>=0){
+      const fire=(k,txt,f,n,v)=>{if(!R.fired[k]){R.fired[k]=1;cue(txt,f,n,v)}};
+      if(p.drink>0){const k=Math.floor(M/(p.drink*60));if(k>=1)fire('d'+k,'Waktunya minum, tiga sampai empat teguk.',740,1,[150,80,150])}
+      if(p.fuel1>0&&M>=p.fuel1*60){const k=p.fuelN>0?Math.floor((M-p.fuel1*60)/(p.fuelN*60)):0;fire('f'+k,'Waktunya gel atau pisang, lalu minum.',523,3,[300,100,300,100,300])}
+      const V=S.voice||{};
+      if(V.auto!==0&&kmMode()=='btn'){let c=0;for(let j=0;j<p.kms.length-1;j++){c+=p.kms[j].p*segLen(p,j);if(M>=c&&M<c+5&&!R.fired['k'+j]&&R.laps.length<=j){R.fired['k'+j]=1;say(`Menurut plan, kilometer ${j+1} selesai sekitar sekarang. Waktu ${sT(M)}. ${nextInfo(p,j+1)} Ketuk tombol km saat melewati penanda.`)}}}
+      if(+V.every>0){const k=Math.floor(M/(V.every*60));if(k>=1&&!R.fired['v'+k]){R.fired['v'+k]=1;if(Date.now()-lastSay>15000){const ii=Math.min(R.laps.length,p.kms.length-1),kk=p.kms[ii];say(`Waktu ${sT(M)}.${kmMode()=='gps'&&Gp.dist>50?' Jarak '+spokenKm(Gp.dist/1000)+' kilometer.':''} Kilometer ${ii+1}, target ${sP(kk.p)}, H R maksimal ${kk.h}. ${hrPhrase()}`)}}}
+    }
+  }
+  R.phase=ph;
+  const b=$('board');b.className='board'+(ph=='JALAN'?' walk':ph=='PEMANASAN'?' warm':'');
+  $('phase').textContent=ph;$('phaseLeft').textContent=left;
+  $('clock').textContent=ft(Math.max(0,M<0?E:M));
+  const i=Math.min(R.laps.length,p.kms.length-1),k=p.kms[i];
+  $('kmNow').textContent=Math.min(R.laps.length+1,p.kms.length);$('tPace').textContent=ft(k.p);
+  const lh=liveHr();$('hrLbl').textContent=lh?'HR / batas '+k.h:'HR maks';$('tHr').textContent=lh||k.h;$('tHr').style.color=lh&&lh>k.h?'#ffe08a':'';
+  const last=R.laps.length?R.laps[R.laps.length-1].at:0,inKm=Math.max(0,M-last);
+  $('kmTime').textContent=R.on&&kmMode()=='gps'?fn(Gp.dist/1000,2)+' km · '+ft(livePace())+'/km':'Waktu km ini '+(M>0?ft(inKm):'0:00');
+  const g=M>0?planAt(p,M):0;$('ghost').textContent='Plan: km '+fn(g,1);
+  $('laneFill').style.width=Math.min(100,R.laps.reduce((a,l)=>a+l.len,0)/p.dist*100)+'%';
+  $('laneGhost').style.left='calc('+Math.min(100,g/p.dist*100)+'% - 2px)';
+  const nx=[];if(R.on&&M>=0){if(p.drink>0)nx.push('minum '+ft(p.drink*60-(M%(p.drink*60))));if(p.fuel1>0){const n=M<p.fuel1*60?p.fuel1*60-M:p.fuelN>0?p.fuelN*60-((M-p.fuel1*60)%(p.fuelN*60)):NaN;if(isFinite(n))nx.push('gel '+ft(n))}}
+  $('nextCue').textContent='Pengingat: '+(nx.join(' · ')||'–');
+}
+function paint(){if(!R.plan)R.plan=getPlan(S.active);step();renderSplits()}
+function renderSplits(){
+  if(!R.laps.length){$('splits').innerHTML='<tr><td colspan="5" class="mute small">'+(kmMode()=='gps'?'Km tercatat otomatis dari GPS. Tombol km tetap bisa dipakai kalau GPS meleset.':'Ketuk "+ KM SELESAI" setiap melewati 1 km.')+'</td></tr>';return}
+  $('splits').innerHTML=R.laps.map((l,i)=>{const pace=l.dur/l.len,d=pace-l.tp;return `<tr><td>${i+1}</td><td class="r num" style="font-size:18px">${ft(pace)}</td><td class="r">${ft(l.tp)}</td><td class="r ${Math.abs(d)<=5?'good':d>0?'bad':'good'}">${d>0?'+':d<0?'−':''}${Math.abs(Math.round(d))} dtk</td><td class="r">${l.hr||'–'}</td></tr>`}).join('');
+}
+$('bStart').onclick=()=>{
+  if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}
+  try{AC&&AC.resume()}catch(e){}
+  if(R.on&&R.paused){R.pausedMs+=Date.now()-R.pauseAt;R.paused=false;Gp.last=null;$('bStart').textContent='Mulai';$('bStart').disabled=true;$('bPause').disabled=false;lock();return}
+  R.plan=getPlan(S.active);Object.assign(R,{on:true,paused:false,t0:Date.now(),pausedMs:0,laps:[],fired:{},phase:''});HRs.samples=[];$('kmMode').disabled=true;gpsStart();
+  $('runPlan').disabled=true;$('bStart').disabled=true;$('bPause').disabled=false;$('bStop').disabled=false;$('bLap').disabled=false;$('cueBox').innerHTML='';
+  beep(880,150,1);say(R.plan.warm>0?'Mulai pemanasan '+R.plan.warm+' menit, jalan cepat.':'Mulai. Kilometer 1: target '+sP(R.plan.kms[0].p)+', H R di bawah '+R.plan.kms[0].h+'.',true);
+  lock();clearInterval(tick);tick=setInterval(step,250);renderSplits();step();
+};
+$('bPause').onclick=()=>{if(!R.on||R.paused)return;R.paused=true;R.pauseAt=Date.now();$('bStart').disabled=false;$('bStart').textContent='Lanjut';$('bPause').disabled=true;$('phaseLeft').textContent='Dijeda';};
+function doLap(M,auto){
+  const p=R.plan,i=R.laps.length;if(i>=p.kms.length)return;
+  const last=i?R.laps[i-1].at:0,L=segLen(p,i);
+  const hs=HRs.samples.filter(x=>x.m>last&&x.m<=M),hr=hs.length?Math.round(hs.reduce((a,x)=>a+x.hr,0)/hs.length):0;
+  R.laps.push({at:M,dur:M-last,len:L,tp:p.kms[i].p,hr});beep(1175,120,1);buzz(120);
+  const pace=(M-last)/L,d=Math.round(pace-p.kms[i].p);
+  const half=i+1==Math.ceil(p.kms.length/2)&&p.kms.length>=4?' Setengah jalan.':'';
+  const hrTxt=hr?` H R rata-rata ${hr}.`:'';
+  if(i+1<p.kms.length)say(`Kilometer ${i+1} selesai. Split ${sP(pace)}, ${sD(pace-p.kms[i].p)}. Waktu total ${sT(M)}.${hrTxt}${half} ${nextInfo(p,i+1)} ${liveHr()?'':'Cek H R di jam.'}`,true);
+  else say(`Kilometer terakhir selesai. Split ${sP(pace)}. Waktu total ${sT(M)}.${hrTxt} Jarak plan tuntas, kerja bagus. Tekan selesai.`,true);
+  $('cueBox').innerHTML=`<div class="cue">Km ${i+1}${auto?' (GPS)':''}: ${ft(pace)} /km (${d>0?'+':d<0?'−':''}${Math.abs(d)} dtk dari target)${hr?' · HR '+hr:''}</div>`;
+  renderSplits();step();
+}
+$('bLap').onclick=()=>{const p=R.plan,M=elapsed()-(p.warm||0)*60;if(M<=0)return;doLap(M,false)};
+$('bStop').onclick=()=>{
+  if(!R.on)return;const p=R.plan,M=Math.max(0,elapsed()-(p.warm||0)*60);
+  clearInterval(tick);R.on=false;R.paused=false;try{wake&&wake.release()}catch(e){}
+  $('runPlan').disabled=false;$('bStart').disabled=false;$('bStart').textContent='Mulai';$('bPause').disabled=true;$('bStop').disabled=true;$('bLap').disabled=true;
+  gpsStop();$('kmMode').disabled=false;
+  const useG=kmMode()=='gps'&&Gp.dist>100,dist=useG?Gp.dist/1000:R.laps.reduce((a,l)=>a+l.len,0);
+  const hs=HRs.samples,av=x=>x.length?Math.round(x.reduce((a,s)=>a+s.hr,0)/x.length):0,hrAvg=av(hs),h1=av(hs.filter(s=>s.m<=M/2)),h2=av(hs.filter(s=>s.m>M/2));
+  $('board').className='board done';$('phase').textContent='SELESAI';$('phaseLeft').textContent=ft(M)+(dist?' · '+fn(dist,2)+' km':'');
+  say('Selesai. Waktu total '+sT(M)+(dist?', jarak '+spokenKm(dist)+' kilometer, pace rata-rata '+sP(M/dist):'')+(hrAvg?', H R rata-rata '+hrAvg:'')+'.'+(hrAvg?'':' Catat H R rata-rata dari jam di tab log.'),true);
+  clearForm();$('fDate').value=today();if(dist)$('fDist').value=fn(dist,2).replace(',','.');if(M)$('fDur').value=ft(M);
+  if(hrAvg){$('fHr').value=hrAvg;if(h1&&h2){$('fH1').value=h1;$('fH2').value=h2}}
+  if(useG&&Gp.pts.length>=10){try{G=analyze(Gp.pts.map(q=>({la:q.la,lo:q.lo,el:q.el,t:q.t,hr:q.hr})),'Lari Ritme '+today());G.date=today();
+    S.lastTrack={name:G.name,date:G.date,pts:thin(Gp.pts,900).map(q=>[+q.la.toFixed(6),+q.lo.toFixed(6),isFinite(q.el)?Math.round(q.el*10)/10:null,Math.round(q.t),isFinite(q.hr)?q.hr:null])};persist()}catch(e){}}
+  const tc=S.today&&S.today.date==today()?S.today:null;
+  if(G&&useG)$('cueBox').innerHTML='<div class="cue">Rute lari ini ada di tab Rute (bisa diunduh sebagai GPX).</div>';
+  $('fNote').value='Plan: '+p.name+(useG?' · GPS HP':'')+(tc?' · Kesiapan: '+tc.zoneName+' (skor '+tc.score+')':'');calcForm();setTimeout(()=>{location.hash='log'},1200);
+};
+
+/* ================= LOG ================= */
+let editId=null;
+function metr(r){const sp=r.dist*1000/(r.dur/60),ef=r.hr?sp/r.hr:NaN,dr=r.h1&&r.h2?(r.h2-r.h1)/r.h1*100:NaN;return {pace:r.dur/r.dist,ef,dr}}
+function readForm(){return {date:$('fDate').value||today(),dist:num($('fDist').value),dur:pt($('fDur').value),hr:parseInt($('fHr').value)||0,h1:parseInt($('fH1').value)||0,h2:parseInt($('fH2').value)||0,rpe:parseInt($('fRpe').value)||0,shoe:$('fShoe').value.trim(),note:$('fNote').value.trim()}}
+function calcForm(){const r=readForm();if(!(r.dist>0&&r.dur>0)){$('fCalc').textContent='';return}const m=metr(r);
+  $('fCalc').innerHTML=`Pace <b>${ft(m.pace)}/km</b>${r.hr?` · EF <b>${fn(m.ef,2)}</b>`:''}${isFinite(m.dr)?` · Drift <b class="${m.dr<5?'good':'bad'}">${m.dr>0?'+':''}${fn(m.dr,1)}%</b>`:''}`}
+['fDist','fDur','fHr','fH1','fH2'].forEach(i=>$(i).addEventListener('input',calcForm));
+function clearForm(){editId=null;['fDist','fDur','fHr','fH1','fH2','fRpe','fNote'].forEach(i=>$(i).value='');$('fDate').value=today();$('fTitle').textContent='Catat lari';$('bLog').textContent='Simpan ke log';calcForm()}
+$('bClr').onclick=clearForm;
+$('bLog').onclick=()=>{const r=readForm();if(!(r.dist>0&&r.dur>0)){$('fCalc').textContent='Isi jarak dan waktu bergerak (mm:ss atau j:mm:ss).';return}
+  if(editId){const i=S.runs.findIndex(x=>x.id==editId);if(i>=0)S.runs[i]={...r,id:editId}}else S.runs.push({...r,id:uid()});
+  persist();clearForm();renderLog()};
+$('logList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const r=S.runs.find(x=>x.id==b.dataset.id);if(!r)return;
+  if(b.dataset.a=='edit'){editId=r.id;$('fDate').value=r.date;$('fDist').value=r.dist;$('fDur').value=ft(r.dur);$('fHr').value=r.hr||'';$('fH1').value=r.h1||'';$('fH2').value=r.h2||'';$('fRpe').value=r.rpe||'';$('fShoe').value=r.shoe||'';$('fNote').value=r.note||'';$('fTitle').textContent='Ubah lari '+r.date;$('bLog').textContent='Simpan perubahan';calcForm();$('fTitle').scrollIntoView({behavior:'smooth'})}
+  if(b.dataset.a=='del'){if(b.dataset.arm){S.runs=S.runs.filter(x=>x.id!=r.id);persist();renderLog()}else{b.dataset.arm=1;b.textContent='Yakin?'}}});
+$('bSeed').onclick=()=>{S.runs.push(
+  {id:uid(),date:'2026-11-28',dist:7.10,dur:pt('57:54'),hr:157,h1:155,h2:158,rpe:0,shoe:'',note:'Morning run, Kemang. HR paruh = estimasi dari grafik.'},
+  {id:uid(),date:'2026-12-05',dist:7.19,dur:pt('1:01:50'),hr:171,h1:160,h2:178,rpe:0,shoe:'',note:'Negative split Minggu 1–2, 27°C. HR paruh = estimasi dari grafik.'});persist();renderLog()};
+function renderLog(){
+  const rs=[...S.runs].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+  $('bSeed').classList.toggle('hide',rs.length>0);
+  if(!rs.length){$('logList').innerHTML='<p class="small mute">Belum ada lari tercatat. Selesaikan sesi di tab Lari, atau isi form di atas.</p>'}
+  else $('logList').innerHTML=[...rs].reverse().map(r=>{const m=metr(r);return `<div class="it"><div><b>${esc(r.date)} · ${fn(r.dist,2)} km · ${ft(r.dur)}</b><div class="m">Pace ${ft(m.pace)}/km${r.hr?' · HR '+r.hr+' · EF '+fn(m.ef,2):''}${isFinite(m.dr)?' · drift '+(m.dr>0?'+':'')+fn(m.dr,1)+'%':''}${r.rpe?' · RPE '+r.rpe:''}${r.shoe?' · '+esc(r.shoe):''}</div>${r.note?`<div class="m">${esc(r.note)}</div>`:''}</div><div><button class="x" data-a="edit" data-id="${esc(r.id)}">Ubah</button><button class="x" data-a="del" data-id="${esc(r.id)}">Hapus</button></div></div>`}).join('');
+  const wh=rs.filter(r=>r.hr),L=wh[wh.length-1],P=wh[wh.length-2];
+  if(L){const a=metr(L);$('kEf').textContent=fn(a.ef,2);$('kHr').textContent=L.hr;$('kDr').textContent=isFinite(a.dr)?(a.dr>0?'+':'')+fn(a.dr,1)+'%':'–';
+    if(P){const b=metr(P),d=(a.ef-b.ef)/b.ef*100,dh=L.hr-P.hr;$('kEfD').textContent=(d>=0?'▲ ':'▼ ')+fn(Math.abs(d),0)+'% vs sebelumnya';$('kHrD').textContent=(dh>0?'▲ ':dh<0?'▼ ':'')+Math.abs(dh)+' bpm vs sebelumnya'}else{$('kEfD').textContent='';$('kHrD').textContent=''}}
+  else{$('kEf').textContent='–';$('kHr').textContent='–';$('kDr').textContent='–';$('kEfD').textContent='';$('kHrD').textContent=''}
+  drawChart();
+}
+const svg=$('chart');
+function drawChart(){
+  const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
+  const pts=[...S.runs].filter(r=>r.hr&&r.dist>0&&r.dur>0).sort((a,b)=>a.date<b.date?-1:1).map(r=>({d:r.date,ef:metr(r).ef}));
+  if(pts.length<1){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="currentColor" opacity=".55" font-size="14">Grafik muncul setelah ada lari dengan data HR</text>`;return}
+  const pl=38,pr=14,pt_=16,pb=28,lo=Math.min(...pts.map(p=>p.ef))-.04,hi=Math.max(...pts.map(p=>p.ef))+.04;
+  const x=i=>pts.length==1?(pl+W-pr)/2:pl+i*(W-pl-pr)/(pts.length-1),y=v=>pt_+(hi-v)/(hi-lo)*(H-pt_-pb);
+  const tk=[lo+.04,(lo+hi)/2,hi-.04];
+  const every=Math.max(1,Math.ceil(pts.length/(W<520?4:8)));
+  svg.innerHTML=tk.map(v=>`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" opacity=".12"/><text x="${pl-6}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="currentColor" opacity=".6">${fn(v,2)}</text>`).join('')+
+   `<polyline fill="none" stroke="#c63d2a" stroke-width="3" stroke-linejoin="round" points="${pts.map((p,i)=>x(i)+','+y(p.ef)).join(' ')}"/>`+
+   pts.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p.ef)}" r="5" fill="#c63d2a" style="stroke:var(--card)" stroke-width="2"/>${i%every==0||i==pts.length-1?`<text x="${x(i)}" y="${H-8}" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">${esc(p.d.slice(5).split('-').reverse().join('/'))}</text>`:''}`).join('');
+}
+const ro=new ResizeObserver(drawChart);ro.observe(svg);
+
+/* ================= RUTE (GPX) ================= */
+if(!Array.isArray(S.routes))S.routes=[];
+let G=null,gNameArm=false;
+const hav=(a,b)=>{const r=Math.PI/180,dA=(b.la-a.la)*r,dO=(b.lo-a.lo)*r,x=Math.sin(dA/2)**2+Math.cos(a.la*r)*Math.cos(b.la*r)*Math.sin(dO/2)**2;return 12742000*Math.asin(Math.sqrt(Math.min(1,x)))};
+const localDate=ts=>{const d=new Date(ts*1000);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+function parseGpx(txt){
+  const doc=new DOMParser().parseFromString(txt,'application/xml');
+  if(doc.getElementsByTagName('parsererror').length)throw new Error('File ini bukan GPX yang valid.');
+  const tx=(n,tag)=>{const e=n.getElementsByTagNameNS('*',tag)[0];return e?e.textContent:null};
+  let pts;const tcx=[...doc.getElementsByTagNameNS('*','Trackpoint')];
+  if(tcx.length){pts=tcx.map(n=>{const hb=n.getElementsByTagNameNS('*','HeartRateBpm')[0],a=tx(n,'AltitudeMeters'),t=tx(n,'Time');
+      return {la:parseFloat(tx(n,'LatitudeDegrees')),lo:parseFloat(tx(n,'LongitudeDegrees')),el:a!=null?+a:NaN,t:t?Date.parse(t)/1000:NaN,hr:hb?parseFloat(tx(hb,'Value')):NaN}}).filter(p=>isFinite(p.la)&&isFinite(p.lo))}
+  else{let nodes=[...doc.getElementsByTagNameNS('*','trkpt')];if(!nodes.length)nodes=[...doc.getElementsByTagNameNS('*','rtept')];
+  pts=nodes.map(n=>{const e=tx(n,'ele'),t=tx(n,'time'),h=n.getElementsByTagNameNS('*','hr')[0];
+    return {la:+n.getAttribute('lat'),lo:+n.getAttribute('lon'),el:e!=null?+e:NaN,t:t?Date.parse(t)/1000:NaN,hr:h?+h.textContent:NaN}}).filter(p=>isFinite(p.la)&&isFinite(p.lo))}
+  if(pts.length<2)throw new Error('Tidak ada titik rute di file ini.');
+  const nm=doc.getElementsByTagNameNS('*','name')[0]||doc.getElementsByTagNameNS('*','Notes')[0];
+  return analyze(pts,nm?nm.textContent.trim():'');
+}
+function analyze(pts,name){
+  const hasT=pts.every(p=>isFinite(p.t));let d=0,mov=0,gain=0,base=pts[0].el;
+  pts[0].d=0;pts[0].m=0;
+  for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],s=hav(a,b);d+=s;b.d=d;
+    if(hasT){const dt=b.t-a.t;if(dt>0&&dt<30&&s/dt>.6)mov+=dt}b.m=mov;
+    if(isFinite(b.el)){if(!isFinite(base))base=b.el;else if(b.el-base>=2){gain+=b.el-base;base=b.el}else if(base-b.el>=2)base=b.el}}
+  const splits=[];
+  if(hasT&&mov>0){let k=1,pm=0,hs=0,hn=0,e0=pts[0].el;
+    for(let i=1;i<pts.length;i++){const p=pts[i];if(isFinite(p.hr)){hs+=p.hr;hn++}
+      while(p.d>=k*1000){const a=pts[i-1],f=(k*1000-a.d)/((p.d-a.d)||1),m=a.m+(p.m-a.m)*f,e=isFinite(p.el)?p.el:NaN;
+        splits.push({len:1,dur:m-pm,hr:hn?hs/hn:NaN,el:isFinite(e)&&isFinite(e0)?e-e0:NaN});pm=m;hs=0;hn=0;e0=e;k++}}
+    const rem=d-(k-1)*1000,last=pts[pts.length-1];
+    if(rem>50)splits.push({len:rem/1000,dur:mov-pm,hr:hn?hs/hn:NaN,el:isFinite(last.el)&&isFinite(e0)?last.el-e0:NaN});}
+  let hr=NaN,h1=NaN,h2=NaN;const H=pts.filter(p=>isFinite(p.hr)&&p.hr>40),av=x=>x.reduce((s,p)=>s+p.hr,0)/x.length;
+  if(H.length){hr=av(H);if(hasT&&mov>0){const A=H.filter(p=>p.m<=mov/2),B=H.filter(p=>p.m>mov/2);if(A.length&&B.length){h1=av(A);h2=av(B)}}}
+  return {name,date:hasT?localDate(pts[0].t):today(),dist:d/1000,dur:mov,gain,hr,h1,h2,splits,pts,hasT};
+}
+function thin(pts,n=280){if(pts.length<=n)return pts;const st=(pts.length-1)/(n-1),o=[];for(let i=0;i<n;i++)o.push(pts[Math.round(i*st)]);return o}
+const lerp=(a,b,f)=>Math.round(a+(b-a)*f);
+function speedCol(f){const A=[47,111,176],B=[224,160,48],C=[198,61,42];const [x,y,g]=f<.5?[A,B,f*2]:[B,C,(f-.5)*2];return `rgb(${lerp(x[0],y[0],g)},${lerp(x[1],y[1],g)},${lerp(x[2],y[2],g)})`}
+function drawRoute(svg,pts,colorBySpeed,mini){
+  const W=svg.clientWidth||72,H=svg.clientHeight||56;if(!pts.length)return;
+  const c=Math.cos(pts[0].la*Math.PI/180),X=pts.map(p=>p.lo*c),Y=pts.map(p=>-p.la);
+  const x0=Math.min(...X),x1=Math.max(...X),y0=Math.min(...Y),y1=Math.max(...Y),pad=mini?6:22;
+  const k=Math.min((W-2*pad)/((x1-x0)||1e-9),(H-2*pad)/((y1-y0)||1e-9)),ox=(W-(x1-x0)*k)/2,oy=(H-(y1-y0)*k)/2;
+  const P=i=>[(ox+(X[i]-x0)*k).toFixed(1),(oy+(Y[i]-y0)*k).toFixed(1)];
+  let body='';
+  if(colorBySpeed){const sp=[];for(let i=1;i<pts.length;i++){const dm=pts[i].m-pts[i-1].m;sp.push(dm>0?(pts[i].d-pts[i-1].d)/dm:NaN)}
+    const ok=sp.filter(isFinite).sort((a,b)=>a-b),lo=ok[Math.floor(ok.length*.1)]||0,hi=ok[Math.floor(ok.length*.9)]||1;
+    for(let i=1;i<pts.length;i++){const v=sp[i-1],f=isFinite(v)?Math.max(0,Math.min(1,(v-lo)/((hi-lo)||1))):.5,[a,b]=P(i-1),[e,g]=P(i);body+=`<line x1="${a}" y1="${b}" x2="${e}" y2="${g}" stroke="${speedCol(f)}" stroke-width="5" stroke-linecap="round"/>`}}
+  else body=`<polyline fill="none" stroke="#c63d2a" stroke-width="${mini?2.5:5}" stroke-linejoin="round" stroke-linecap="round" points="${pts.map((p,i)=>P(i).join(',')).join(' ')}"/>`;
+  const [sx,sy]=P(0),[ex,ey]=P(pts.length-1),r=mini?3:7;
+  svg.innerHTML=body+`<circle cx="${sx}" cy="${sy}" r="${r}" fill="#1d7a4c" stroke="#fff" stroke-width="2"/><rect x="${ex-r}" y="${ey-r}" width="${2*r}" height="${2*r}" fill="#141414" stroke="#fff" stroke-width="2"/>`;
+}
+function drawProf(svg,pts){
+  const W=svg.clientWidth,H=svg.clientHeight;if(!W||!pts.length)return;
+  const D=pts[pts.length-1].d||1,E=pts.filter(p=>isFinite(p.el)),R_=pts.filter(p=>isFinite(p.hr)&&p.hr>40),pl=34,pr=34,pt2=8,pb=20;
+  const xs=d=>pl+d/D*(W-pl-pr);let out='';
+  if(E.length>1){const lo=Math.min(...E.map(p=>p.el)),hi=Math.max(...E.map(p=>p.el))+1,y=v=>pt2+(hi-v)/((hi-lo)||1)*(H-pt2-pb);
+    out+=`<path d="M${xs(E[0].d)},${H-pb} ${E.map(p=>'L'+xs(p.d).toFixed(1)+','+y(p.el).toFixed(1)).join(' ')} L${xs(E[E.length-1].d)},${H-pb}Z" fill="currentColor" opacity=".16"/><text x="${pl-4}" y="${pt2+10}" text-anchor="end" font-size="11" fill="currentColor" opacity=".6">${Math.round(hi)}m</text><text x="${pl-4}" y="${H-pb}" text-anchor="end" font-size="11" fill="currentColor" opacity=".6">${Math.round(lo)}m</text>`}
+  if(R_.length>1){const lo=Math.min(...R_.map(p=>p.hr))-3,hi=Math.max(...R_.map(p=>p.hr))+3,y=v=>pt2+(hi-v)/(hi-lo)*(H-pt2-pb);
+    out+=`<polyline fill="none" stroke="#c63d2a" stroke-width="2" points="${R_.map(p=>xs(p.d).toFixed(1)+','+y(p.hr).toFixed(1)).join(' ')}"/><text x="${W-pr+4}" y="${pt2+10}" font-size="11" fill="#c63d2a">${Math.round(hi)}</text><text x="${W-pr+4}" y="${H-pb}" font-size="11" fill="#c63d2a">${Math.round(lo)}</text>`}
+  const step=D>12000?4000:D>5000?2000:1000;for(let d=step;d<D;d+=step)out+=`<text x="${xs(d)}" y="${H-4}" text-anchor="middle" font-size="11" fill="currentColor" opacity=".6">${d/1000} km</text>`;
+  svg.innerHTML=out||`<text x="${W/2}" y="${H/2}" text-anchor="middle" font-size="13" fill="currentColor" opacity=".55">File ini tidak berisi elevasi atau HR</text>`;
+}
+function showG(){
+  const g=G,c=$('gCard');c.classList.remove('hide');$('gSaveR').classList.remove('hide');$('gNameWrap').classList.add('hide');gNameArm=false;$('gSaveR').textContent='Simpan sebagai rute';
+  $('gName').textContent=g.name||'Lari dari GPX';$('gDate').textContent=g.date;
+  const dr=isFinite(g.h1)?(g.h2-g.h1)/g.h1*100:NaN,ef=g.hasT&&g.hr?(g.dist*1000/(g.dur/60))/g.hr:NaN;
+  const K6=[['Jarak',fn(g.dist,2),'km'],['Waktu bergerak',g.hasT?ft(g.dur):'–'],['Pace',g.hasT?ft(g.dur/g.dist):'–'],['Elevasi naik',Math.round(g.gain)+' m'],['HR rata-rata',isFinite(g.hr)?Math.round(g.hr):'–'],['EF',isFinite(ef)?fn(ef,2):'–',isFinite(dr)?'drift '+(dr>0?'+':'')+fn(dr,1)+'%':'']];
+  $('gKpi').innerHTML=K6.map(([a,b,c])=>`<div><small>${a}</small><span class="num">${esc(b)}</span>${c?`<em>${esc(c)}</em>`:''}</div>`).join('');
+  const th=thin(g.pts);requestAnimationFrame(()=>{drawRoute($('gMap'),th,g.hasT,false);drawProf($('gProf'),th)});
+  $('gLeg').lastElementChild.classList.toggle('hide',!g.hasT);
+  $('gSplitT').classList.toggle('hide',!g.splits.length);
+  $('gSplits').innerHTML=g.splits.map((s,i)=>`<tr><td>${s.len<1?fn(s.len,2):i+1}</td><td class="r num" style="font-size:18px">${ft(s.dur/s.len)}</td><td class="r">${isFinite(s.hr)?Math.round(s.hr):'–'}</td><td class="r">${isFinite(s.el)?(s.el>0?'+':'')+Math.round(s.el)+' m':'–'}</td></tr>`).join('');
+  $('gLog').classList.toggle('hide',!g.hasT);$('gGpx').classList.toggle('hide',!g.hasT);
+}
+$('gpxIn').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;$('gMsg').textContent='Membaca '+f.name+'…';
+  const rd=new FileReader();rd.onload=()=>{try{G=parseGpx(String(rd.result));if(!G.name)G.name=f.name.replace(/\.(gpx|tcx)$/i,'');$('gMsg').textContent=G.hasT?'':'File ini hanya berisi rute tanpa waktu, jadi hanya bisa disimpan sebagai rute.';showG();$('gCard').scrollIntoView({behavior:'smooth'})}catch(err){$('gMsg').textContent=err.message||'Gagal membaca file.';$('gCard').classList.add('hide')}e.target.value=''};
+  rd.onerror=()=>{$('gMsg').textContent='Gagal membaca file.'};rd.readAsText(f)});
+$('gLog').onclick=()=>{if(!G||!G.hasT)return;const r=x=>isFinite(x)?Math.round(x):0;
+  S.runs.push({id:uid(),date:G.date,dist:+G.dist.toFixed(2),dur:Math.round(G.dur),hr:r(G.hr),h1:r(G.h1),h2:r(G.h2),rpe:0,shoe:'',note:'GPX: '+G.name+' · elevasi +'+Math.round(G.gain)+' m · split '+G.splits.map(s=>ft(s.dur/s.len)).join(', '),gain:Math.round(G.gain)});
+  persist();renderLog();location.hash='log'};
+$('gSaveR').onclick=()=>{if(!G)return;
+  if(!gNameArm){gNameArm=true;$('gNameWrap').classList.remove('hide');$('gRName').value=G.name||'Rute baru';$('gRName').focus();$('gSaveR').textContent='Simpan rute ini';return}
+  if(S.routes.length>=12){$('gMsg').textContent='Maksimal 12 rute. Hapus salah satu dulu.';return}
+  S.routes.push({id:uid(),name:$('gRName').value.trim()||'Rute',dist:+G.dist.toFixed(2),gain:Math.round(G.gain),pts:thin(G.pts,240).map(p=>[+p.la.toFixed(5),+p.lo.toFixed(5),isFinite(p.el)?Math.round(p.el*10)/10:null])});
+  persist();renderRoutes();$('gNameWrap').classList.add('hide');gNameArm=false;$('gSaveR').textContent='Tersimpan ✓'};
+function planForDist(d){$('gDist').value=fn(d,2).replace(',','.');location.hash='plan';setTimeout(()=>{$('bGen').scrollIntoView({behavior:'smooth',block:'center'})},60)}
+$('gPlan').onclick=()=>{if(G)planForDist(G.dist)};
+function routePts(r){let d=0;return r.pts.map((p,i,a)=>{if(i)d+=hav({la:a[i-1][0],lo:a[i-1][1]},{la:p[0],lo:p[1]});return {la:p[0],lo:p[1],el:p[2]==null?NaN:p[2],hr:NaN,d,m:0}})}
+function renderRoutes(){
+  if(!S.routes.length){$('rList').innerHTML='<p class="small mute">Belum ada rute. Impor GPX, lalu ketuk "Simpan sebagai rute" untuk rute langgananmu.</p>';return}
+  $('rList').innerHTML=S.routes.map(r=>`<div class="rit"><svg data-r="${esc(r.id)}" aria-label="Bentuk rute ${esc(r.name)}"></svg><div><b>${esc(r.name)}</b><div class="small mute">${fn(r.dist,2)} km · elevasi +${r.gain} m</div><div class="row" style="gap:4px;margin-top:4px"><button class="x" data-a="see" data-id="${esc(r.id)}">Lihat</button><button class="x" data-a="plan" data-id="${esc(r.id)}">Buat plan</button><button class="x" data-a="del" data-id="${esc(r.id)}">Hapus</button></div></div></div>`).join('');
+  requestAnimationFrame(()=>document.querySelectorAll('#rList svg[data-r]').forEach(s=>{const r=S.routes.find(x=>x.id==s.dataset.r);if(r)drawRoute(s,routePts(r),false,true)}));
+}
+$('rList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const r=S.routes.find(x=>x.id==b.dataset.id);if(!r)return;
+  if(b.dataset.a=='plan')planForDist(r.dist);
+  if(b.dataset.a=='see'){const pts=routePts(r);G={name:r.name,date:'Rute tersimpan',dist:r.dist,dur:0,gain:r.gain,hr:NaN,h1:NaN,h2:NaN,splits:[],pts,hasT:false};showG();$('gSaveR').classList.add('hide');$('gPlan').classList.remove('hide');$('gCard').scrollIntoView({behavior:'smooth'})}
+  if(b.dataset.a=='del'){if(b.dataset.arm){S.routes=S.routes.filter(x=>x.id!=r.id);persist();renderRoutes()}else{b.dataset.arm=1;b.textContent='Yakin?'}}});
+
+/* ================= SENSOR: GPS & HR ================= */
+const spokenKm=d=>fn(d,2).replace(/,?0+$/,'').replace(',',' koma ');
+const Gp={id:null,pts:[],dist:0,last:null,acc:null,ok:false};
+const HRs={dev:null,hr:0,at:0,samples:[],over:0,lastAlert:0};
+function kmMode(){return $('kmMode').value}
+const liveHr=()=>HRs.dev&&HRs.hr&&Date.now()-HRs.at<5000?HRs.hr:0;
+const hrPhrase=()=>{const x=liveHr();return x?'H R sekarang '+x+'.':'Cek H R di jam.'};
+function sensText(){const g=kmMode()!='gps'?'GPS: mati (tombol manual)':Gp.id==null?'GPS: aktif saat Mulai':Gp.ok?'GPS: kuat ±'+Math.round(Gp.acc)+' m':'GPS: mencari sinyal…';
+  const x=liveHr(),hh=HRs.dev?(x?'HR: '+x+' bpm':'HR: terhubung, menunggu data'):'HR: tidak terhubung';$('sensSt').textContent=g+' · '+hh}
+$('kmMode').onchange=()=>{S.kmMode=kmMode();persist();sensText();renderSplits()};
+function gpsStart(){if(kmMode()!='gps')return;if(!('geolocation' in navigator)){$('cueBox').innerHTML='<div class="cue">GPS tidak tersedia di browser ini. Pakai tombol km.</div>';return}
+  Gp.pts=[];Gp.dist=0;Gp.last=null;Gp.ok=false;
+  try{Gp.id=navigator.geolocation.watchPosition(onPos,err=>{Gp.ok=false;$('cueBox').innerHTML='<div class="cue">'+(err.code==1?'Izin lokasi ditolak. Izinkan lokasi untuk Ritme di pengaturan HP, atau pakai tombol km.':'Sinyal GPS belum didapat. Coba di area terbuka.')+'</div>';sensText()},{enableHighAccuracy:true,maximumAge:0,timeout:20000})}catch(e){}
+  sensText()}
+function gpsStop(){if(Gp.id!=null){try{navigator.geolocation.clearWatch(Gp.id)}catch(e){}Gp.id=null}sensText()}
+function onPos(pos){const c=pos.coords;Gp.acc=c.accuracy;Gp.ok=c.accuracy<=30;
+  if(!R.on||R.paused){sensText();return}
+  const p=R.plan,M=elapsed()-(p.warm||0)*60;if(M<0||!Gp.ok){sensText();return}
+  const q={la:c.latitude,lo:c.longitude,el:c.altitude==null?NaN:c.altitude,t:pos.timestamp/1000,hr:liveHr()||NaN,m:M};
+  if(!Gp.last){Gp.last=q;Gp.pts.push(q);sensText();return}
+  const s=hav(Gp.last,q),dt=q.t-Gp.last.t;
+  if(dt<=0||s/dt>7){sensText();return}
+  if(s<3){sensText();return}
+  Gp.dist+=s;Gp.last=q;Gp.pts.push(q);
+  while(R.laps.length<p.kms.length){const need=(R.laps.reduce((a,l)=>a+l.len,0)+segLen(p,R.laps.length))*1000;if(Gp.dist>=need-1)doLap(M,true);else break}
+  sensText()}
+function livePace(){const P=Gp.pts;if(P.length<2)return NaN;const L=P[P.length-1];let j=P.length-1;while(j>0&&L.t-P[j].t<30)j--;let dd=0;for(let i=j+1;i<P.length;i++)dd+=hav(P[i-1],P[i]);const dt=L.t-P[j].t;return dd>5&&dt>0?dt/(dd/1000):NaN}
+async function hrAttach(){const srv=await HRs.dev.gatt.connect(),sv=await srv.getPrimaryService('heart_rate'),ch=await sv.getCharacteristic('heart_rate_measurement');
+  ch.addEventListener('characteristicvaluechanged',e=>{const v=e.target.value,f=v.getUint8(0),x=f&1?v.getUint16(1,true):v.getUint8(1);if(x>30&&x<240){HRs.hr=x;HRs.at=Date.now();onHr(x);sensText()}});await ch.startNotifications()}
+async function hrConnect(){
+  if(!navigator.bluetooth){$('cueBox').innerHTML='<div class="cue">Bluetooth web belum didukung di browser ini. Pakai Chrome di Android dan nyalakan Bluetooth.</div>';return}
+  try{const dev=await navigator.bluetooth.requestDevice({filters:[{services:['heart_rate']}]});HRs.dev=dev;
+    dev.addEventListener('gattserverdisconnected',()=>{HRs.hr=0;sensText();setTimeout(()=>{if(HRs.dev)hrAttach().catch(()=>{})},1500)});
+    await hrAttach();$('bHr').textContent='Putuskan HR';say('Sensor detak jantung terhubung.',true)}
+  catch(e){HRs.dev=null;$('cueBox').innerHTML='<div class="cue">HR tidak terhubung'+(e&&e.name=='NotFoundError'?': tidak ada perangkat dipilih.':'. Pastikan siaran HR di jam aktif.')+'</div>'}
+  sensText()}
+function hrDisconnect(){const d=HRs.dev;HRs.dev=null;HRs.hr=0;try{d&&d.gatt.connected&&d.gatt.disconnect()}catch(e){}$('bHr').textContent='Hubungkan HR';sensText()}
+$('bHr').onclick=()=>HRs.dev?hrDisconnect():hrConnect();
+function onHr(x){if(!R.on||R.paused)return;const p=R.plan,M=elapsed()-(p.warm||0)*60;if(M<0)return;HRs.samples.push({m:M,hr:x});
+  const cap=p.kms[Math.min(R.laps.length,p.kms.length-1)].h;
+  if(x>cap){if(!HRs.over)HRs.over=Date.now();if(Date.now()-HRs.over>10000&&Date.now()-HRs.lastAlert>45000){HRs.lastAlert=Date.now();beep(440,250,2);buzz([300,150,300]);say(`H R ${x}, di atas batas ${cap}. Pelankan atau jalan sebentar.`,true)}}else HRs.over=0}
+
+/* ================= SUARA ================= */
+function fillVoice(){const V=S.voice||(S.voice={on:1,every:5,auto:1,rate:1});$('vOn').value=String(V.on);$('vEvery').value=String(V.every);$('vAuto').value=String(V.auto);$('vRate').value=String(V.rate)}
+['vOn','vEvery','vAuto','vRate'].forEach(id=>$(id).addEventListener('change',()=>{S.voice={on:+$('vOn').value,every:+$('vEvery').value,auto:+$('vAuto').value,rate:+$('vRate').value};persist()}));
+$('vTest').onclick=()=>{const p=R.plan||getPlan(S.active);const was=S.voice.on;S.voice.on=1;say('Kilometer 3 selesai. Split '+sP(p.kms[0].p+4)+', 4 detik lebih lambat dari target. Waktu total 24 menit 45 detik. '+nextInfo(p,Math.min(3,p.kms.length-1))+' Cek H R di jam.',true);S.voice.on=was;if(!idVoice)$('cueBox').innerHTML='<div class="cue">Suara bahasa Indonesia tidak ditemukan di HP ini, jadi dipakai suara bawaan.</div>'};
+
+/* ================= CEK KESIAPAN ================= */
+if(!Array.isArray(S.checks))S.checks=[];
+const dOf=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const ZN={g:['HIJAU','Siap: jalankan plan'],y:['KUNING','Kurangi intensitas'],o:['ORANYE','Easy run saja'],r:['MERAH','Istirahat atau cross-training'],x:['STOP','Jangan lari hari ini']};
+function daysSinceHard(){const t=dOf(today());let best=null;
+  for(const r of S.runs){if(!(r.dist>=10||r.hr>=165))continue;if(r.date>=today())continue;const dd=Math.round((t-dOf(r.date))/864e5);if(best==null||dd<best)best=dd}return best}
+function baseRhr(){if(S.rhrBase)return S.rhrBase;const v=S.checks.filter(c=>c.date<today()&&c.rhr).slice(-7).map(c=>c.rhr);return v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length):null}
+function readCk(){const g=id=>$(id).value;return {sleep:num(g('cSleep')),shift:+g('cShift'),rhr:parseInt(g('cRhr'))||0,base:parseInt(g('cBase'))||0,sore:+g('cSore'),pain:+g('cPain'),ill:+g('cIll'),card:+g('cCard'),stress:+g('cStress'),urine:+g('cUrine'),fed:+g('cFed'),temp:num(g('cTemp')),rh:num(g('cRh')),sun:+g('cSun'),wbgt:num(g('cWbgt'))}}
+function wetBulb(T,RH){return T*Math.atan(.151977*Math.sqrt(RH+8.313659))+Math.atan(T+RH)-Math.atan(RH-1.676331)+.00391838*Math.pow(RH,1.5)*Math.atan(.023101*RH)-4.686035}
+function wbgtOf(c){if(isFinite(c.wbgt))return {v:c.wbgt,src:'diisi manual'};
+  if(!isFinite(c.temp)||!isFinite(c.rh))return null;const T=c.temp,RH=Math.max(5,Math.min(100,c.rh));
+  if(c.sun){const e=RH/100*6.105*Math.exp(17.27*T/(237.7+T));return {v:.567*T+.393*e+3.94,src:'estimasi sWBGT (matahari terik)'}}
+  return {v:.7*wetBulb(T,RH)+.3*T,src:'estimasi WBGT teduh'}}
+const FLAGS=[[10,'PUTIH','Risiko hipotermia meningkat',0],[18,'HIJAU','Risiko panas rendah',0],[23,'KUNING','Waspada: risiko panas sedang',1],[28,'MERAH','Risiko tinggi: perlambat, yang berisiko sebaiknya mundur',2],[99,'HITAM','Ekstrem: batalkan atau tunda lari outdoor',3]];
+function flagOf(w){if(!w)return null;const f=FLAGS.find(x=>w.v<x[0]);return {wb:w.v,src:w.src,name:f[1],desc:f[2],heat:f[3]}}
+function scoreCk(c){
+  const red=[],it=[];const add=(t,p)=>{if(p>0)it.push([t,p])};
+  if(c.card==9)red.push('Nyeri dada, berdebar atau pusing: jangan lari dan periksakan diri.');
+  if(c.ill==9)red.push('Gejala di bawah leher atau demam: istirahat sampai pulih.');
+  if(c.pain==9)red.push('Nyeri tajam atau pincang: istirahatkan dan evaluasi cedera.');
+  if(isFinite(c.sleep))add('Tidur '+fn(c.sleep,1)+' jam',c.sleep>=7?0:c.sleep>=6?1:c.sleep>=5?2:3);
+  add('Jaga malam / tidur terpotong',c.shift?2:0);
+  if(c.rhr&&c.base){const d=c.rhr-c.base;add('HR istirahat +'+d+' bpm dari normal',d>=8?3:d>=5?2:d>=3?1:0)}
+  add('Pegal otot '+['','ringan','sedang','berat'][c.sore],[0,0,1,3][c.sore]);
+  add('Nyeri ringan',c.pain==1?2:0);add('Gejala ringan di atas leher',c.ill==1?2:0);
+  add('Stres '+['','sedang','tinggi'][c.stress],c.stress);add('Urin '+['','kuning','kuning gelap'][c.urine],c.urine);
+  add('Belum makan/minum',c.fed?0:1);
+  const dh=daysSinceHard();if(dh!=null)add('Sesi berat/panjang '+dh+' hari lalu',dh<=1?2:dh==2?1:0);
+  const score=it.reduce((a,x)=>a+x[1],0);
+  const fl=flagOf(wbgtOf(c)),heat=fl?fl.heat:0;
+  let zone=red.length?'x':score<=2?'g':score<=5?'y':score<=8?'o':'r';
+  const order='gyorx';
+  if(heat==2&&zone!='x'){if(zone=='g')zone='y';if(score>=3)zone=order[Math.min(order.indexOf(zone)+1,3)]}
+  if(heat==3&&order.indexOf(zone)<3)zone='r';
+  return {red,it,score,zone,heat,dh,fl};
+}
+function adjust(base,res){
+  const p=JSON.parse(JSON.stringify(base)),hs=Math.min(res.heat,2)*10;p.tpl=1;p.id='today';
+  const nm=base.name.replace(/^Hari ini · /,'').replace(/ \(.*\)$/,'');
+  if(res.zone=='g'){p.kms.forEach(k=>k.p+=hs);p.name='Hari ini · '+nm+(hs?' (panas +'+hs+' dtk)':'')}
+  else if(res.zone=='y'){p.kms.forEach(k=>{k.p+=15+hs;k.h=Math.min(k.h-5,160)});p.name='Hari ini · '+nm+' (dikurangi)'}
+  else if(res.zone=='o'){const n=Math.max(3,Math.min(5,Math.floor(base.dist))),ep=Math.max(...base.kms.map(k=>k.p))+45+hs;p.dist=n;p.kms=Array.from({length:n},()=>({p:ep,h:145}));p.run=7;p.walk=1;p.fuel1=0;p.fuelN=0;p.name='Hari ini · Easy '+n+' km'}
+  else return null;
+  if(res.heat||res.zone!='g')p.drink=Math.min(p.drink||20,15);
+  if(res.heat==2&&!(p.run>0&&p.walk>0)){p.run=8;p.walk=1}
+  return p;
+}
+function tips(res,c){const t=[];
+  if(res.zone=='g')t.push('Jalankan plan seperti biasa, tetap patuhi batas HR per km.');
+  if(res.zone=='y')t.push('Pace +15 detik/km, batas HR −5. Tanpa fast finish atau interval.');
+  if(res.zone=='o')t.push('Ganti dengan easy run pendek: HR ≤145, pola lari 7 menit, jalan 1 menit.');
+  if(res.zone=='r')t.push('Tidak lari. Pilihan: jalan santai atau sepeda ringan 20–30 menit, HR di bawah 130, atau istirahat total.');
+  if(res.heat==1)t.push('Bendera KUNING: pace +10 detik/km dan minum tiap 15 menit.');
+  if(res.heat==2)t.push('Bendera MERAH: pace +20 detik/km, pola lari-jalan, minum tiap 15 menit, siram kepala, pertimbangkan memotong jarak.'+(res.score>=3?' Kondisimu hari ini menambah risiko, jadi zona dinaikkan satu tingkat.':''));
+  if(res.heat==3)t.push('Bendera HITAM: jangan lari outdoor. Tunda ke jam yang lebih sejuk, pindah ke treadmill ber-AC, atau ganti cross-training ringan.');
+  if(!res.fl)t.push('Isi suhu dan kelembapan (lihat aplikasi cuaca) untuk menilai risiko panas.');
+  if(c.urine>=1||!c.fed)t.push('Minum 300–500 ml sekarang dan makan ringan (pisang/roti) sebelum mulai.');
+  if(c.sleep<6||c.shift)t.push('Kurang tidur membuat HR lebih tinggi di pace yang sama: nilai sesi dari HR, bukan pace.');
+  if(res.dh!=null&&res.dh<=2)t.push('Masih dalam masa pemulihan sesi berat: jangan tambah intensitas.');
+  return t}
+function renderCk(){
+  const c=readCk(),res=scoreCk(c),z=ZN[res.zone];
+  const dh=res.dh;$('cHard').innerHTML=(res.fl?`<span class="badge z-${['g','g','y','r','x'][FLAGS.findIndex(f=>f[1]==res.fl.name)]}">WBGT ${fn(res.fl.wb,1)}°C · ${res.fl.name}</span> ${esc(res.fl.desc)} <span class="mute">(${esc(res.fl.src)})</span><br>`:'')+(dh==null?'Dari log: belum ada sesi berat/panjang tercatat.':'Dari log: sesi berat/panjang terakhir '+dh+' hari lalu.');
+  const list=res.red.length?res.red:tips(res,c);
+  $('cOut').innerHTML=`<div class="verdict z-${res.zone}"><h3>${z[0]} · ${z[1]}</h3><div class="small" style="opacity:.9">Skor ${res.score}${res.it.length?' — '+res.it.map(x=>esc(x[0])+' (+'+x[1]+')').join(', '):''}</div><ul>${list.map(x=>'<li>'+esc(x)+'</li>').join('')}</ul></div>`;
+  $('cApply').disabled=res.zone=='r'||res.zone=='x';$('cApply').textContent=res.zone=='r'||res.zone=='x'?'Tidak lari hari ini':'Terapkan ke Lari';
+  return {c,res};
+}
+function setBadge(){const t=S.today&&S.today.date==today()?S.today:null,b=$('ckBadge');b.className='badge'+(t?' z-'+t.zone:'');b.textContent=t?t.zoneName+' · skor '+t.score:'Belum dicek'}
+function fillCk(){const b=baseRhr();if(b&&!$('cBase').value)$('cBase').value=b;
+  const t=S.today&&S.today.date==today()?S.today:null;if(t&&t.input){const m={cSleep:'sleep',cShift:'shift',cRhr:'rhr',cBase:'base',cSore:'sore',cPain:'pain',cIll:'ill',cCard:'card',cStress:'stress',cUrine:'urine',cFed:'fed',cTemp:'temp',cRh:'rh',cSun:'sun',cWbgt:'wbgt'};for(const id in m){const v=t.input[m[id]];if(v!=null&&!(typeof v=='number'&&isNaN(v)))$(id).value=v}}}
+document.querySelectorAll('#ckBox input,#ckBox select').forEach(e=>e.addEventListener('input',renderCk));
+function saveCk(withPlan){const {c,res}=renderCk();
+  if(c.base)S.rhrBase=c.base;
+  const rec={date:today(),...c,score:res.score,zone:res.zone};S.checks=S.checks.filter(x=>x.date!=today());S.checks.push(rec);if(S.checks.length>120)S.checks=S.checks.slice(-120);
+  const baseId=S.today&&S.today.date==today()&&S.active=='today'?S.today.baseId:S.active;
+  const base=getPlan(baseId=='today'?'t12':baseId);
+  const plan=withPlan?adjust(base,res):null;
+  S.today={date:today(),score:res.score,zone:res.zone,zoneName:ZN[res.zone][0],input:c,baseId:base.id,plan:plan||(S.today&&S.today.date==today()?S.today.plan:null)};
+  if(plan)S.active='today';
+  persist();setBadge();renderRunSel();renderChips();
+  if(plan){$('ckBox').open=false;$('cueBox').innerHTML=`<div class="cue">Plan disesuaikan: ${esc(plan.name)}</div>`}
+}
+$('cApply').onclick=()=>saveCk(true);$('cSave').onclick=()=>saveCk(false);
+
+/* ================= EKSPOR, CADANGAN, INSTAL ================= */
+function download(name,txt,type){const b=new Blob([txt],{type}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+function toGpx(g){return '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Ritme" xmlns="http://www.topografix.com/GPX/1/1" xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1"><trk><name>'+esc(g.name)+'</name><trkseg>'+g.pts.map(q=>`<trkpt lat="${q.la.toFixed(6)}" lon="${q.lo.toFixed(6)}">${isFinite(q.el)?'<ele>'+q.el.toFixed(1)+'</ele>':''}${isFinite(q.t)?'<time>'+new Date(q.t*1000).toISOString()+'</time>':''}${isFinite(q.hr)?'<extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>'+Math.round(q.hr)+'</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions>':''}</trkpt>`).join('')+'</trkseg></trk></gpx>'}
+$('gGpx').onclick=()=>{if(G&&G.hasT)download((G.name||'lari').replace(/[^\w\- ]+/g,'').replace(/\s+/g,'-')+'.gpx',toGpx(G),'application/gpx+xml')};
+$('bBak').onclick=()=>{download('ritme-cadangan-'+today()+'.json',JSON.stringify(S),'application/json');$('bakMsg').textContent='Cadangan diunduh.'};
+$('bRes').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{try{const d=JSON.parse(String(rd.result));if(!d||typeof d!='object'||!Array.isArray(d.runs))throw 0;S=Object.assign({plans:[],runs:[],routes:[],checks:[],today:null,rhrBase:null,voice:{on:1,every:5,auto:1,rate:1},active:'t12'},d);persist();renderAll();$('bakMsg').textContent='Data dipulihkan: '+S.runs.length+' lari, '+S.plans.length+' plan, '+(S.routes||[]).length+' rute.'}catch(err){$('bakMsg').textContent='File cadangan tidak valid.'}e.target.value=''};rd.readAsText(f)});
+let deferredPrompt=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;$('bInstall').classList.remove('hide')});
+window.addEventListener('appinstalled',()=>{$('bInstall').classList.add('hide')});
+$('bInstall').onclick=async()=>{if(!deferredPrompt)return;deferredPrompt.prompt();try{await deferredPrompt.userChoice}catch(e){}deferredPrompt=null;$('bInstall').classList.add('hide')};
+if('serviceWorker' in navigator&&location.protocol=='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+/* ================= ROUTING ================= */
+const VIEWS=['lari','plan','rute','log'];
+function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'lari';
+  VIEWS.forEach(n=>$('v-'+n).classList.toggle('hide',n!=v));
+  document.querySelectorAll('nav.tabs a').forEach(a=>a.classList.toggle('on',a.dataset.v==v));
+  if(v=='log')drawChart();if(v=='rute'){renderRoutes();if(!G&&S.lastTrack&&S.lastTrack.pts){try{G=analyze(S.lastTrack.pts.map(a=>({la:a[0],lo:a[1],el:a[2]==null?NaN:a[2],t:a[3],hr:a[4]==null?NaN:a[4]})),S.lastTrack.name);G.date=S.lastTrack.date}catch(e){}}if(G&&$('gCard').classList.contains('hide'))showG();if(G&&!$('gCard').classList.contains('hide')){const th=thin(G.pts);drawRoute($('gMap'),th,G.hasT,false);drawProf($('gProf'),th)}}window.scrollTo(0,0)}
+window.addEventListener('hashchange',route);
+function renderAll(){if(!Array.isArray(S.routes))S.routes=[];if(!ed||!allPlans().some(p=>p.id==ed.id))loadEditor(getPlan(S.active));else renderChips();renderRunSel();renderLog();renderRoutes();fillCk();renderCk();setBadge();fillVoice();if(S.kmMode)$('kmMode').value=S.kmMode;sensText()}
+$('fDate').value=today();
+renderAll();route();
+}
+</script>
+</body>
+</html>
