@@ -229,7 +229,23 @@ details.ck>summary b{font-size:16px}
   <div class="kpi" style="margin-top:10px">
     <div><small>EF terakhir</small><span class="num" id="kEf">–</span><small id="kEfD"></small></div>
     <div><small>HR rata-rata</small><span class="num" id="kHr">–</span><small id="kHrD"></small></div>
-    <div><small>Drift</small><span class="num" id="kDr">–</span><small>target &lt; 5%</small></div>
+    <div><small>Decoupling</small><span class="num" id="kDr">–</span><small>target &lt; 5%</small></div>
+  </div>
+  <div class="kpi" style="margin-top:8px">
+    <div><small>TRIMP terakhir</small><span class="num" id="kTr">–</span><small id="kTrD"></small></div>
+    <div><small>TRIMP 7 hari</small><span class="num" id="kTw">–</span><small id="kTwD"></small></div>
+    <div><small>Zona terakhir</small><span class="num" id="kZn">–</span><small id="kZnD"></small></div>
+  </div>
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><h3>Profil HR &amp; zona</h3><span class="small mute" id="pNote2"></span></div>
+    <div class="grid" style="margin-top:10px">
+      <label>HR istirahat<input id="pRest" inputmode="numeric"></label>
+      <label>HR maksimal<input id="pMax" inputmode="numeric"></label>
+      <label>Usia<input id="pAge" inputmode="numeric"></label>
+      <label>Jenis kelamin (TRIMP)<select id="pSex"><option value="m">Pria</option><option value="f">Wanita</option></select></label>
+    </div>
+    <table style="margin-top:10px"><thead><tr><th>Zona</th><th>%HRR</th><th class="r">HR (bpm)</th><th>Untuk</th></tr></thead><tbody id="zTab"></tbody></table>
+    <p class="small mute" style="margin:8px 0 0">Zona Karvonen (1957): HR = HR istirahat + %HRR × (HRmax − HR istirahat). Pakai HRmax terukur tertinggi; prediksi Tanaka (2001) = 208 − 0,7 × usia. TRIMP Banister = durasi (menit) × %HRR × 0,64·e<sup>1,92·%HRR</sup> (pria) atau 0,86·e<sup>1,67·%HRR</sup> (wanita). Decoupling (Pa:HR) = (EF paruh 1 − EF paruh 2) ÷ EF paruh 1.</p>
   </div>
   <div class="card">
     <div class="row" style="justify-content:space-between"><h3>Tren Efficiency Factor</h3><span class="small mute">makin tinggi makin efisien</span></div>
@@ -244,6 +260,7 @@ details.ck>summary b{font-size:16px}
       <label>HR rata-rata<input id="fHr" inputmode="numeric" placeholder="157"></label>
       <label>HR paruh 1 (opsional)<input id="fH1" inputmode="numeric"></label>
       <label>HR paruh 2 (opsional)<input id="fH2" inputmode="numeric"></label>
+      <label>Jarak paruh 1 (km, opsional)<input id="fD1" inputmode="decimal" placeholder="paruh waktu pertama"></label>
       <label>Rasa berat (RPE 1–10)<input id="fRpe" inputmode="numeric"></label>
       <label>Sepatu<input id="fShoe" placeholder="Novablast 5"></label>
     </div>
@@ -342,7 +359,7 @@ const PRESETS=[
 ];
 
 /* --- penyimpanan: db per orang, cadangan localStorage --- */
-let S={plans:[],runs:[],routes:[],checks:[],today:null,rhrBase:null,voice:{on:1,every:5,auto:1,rate:1},active:'t12'};
+let S={plans:[],runs:[],routes:[],checks:[],today:null,rhrBase:null,voice:{on:1,every:5,auto:1,rate:1},prof:{rest:56,max:190,age:34,sex:'m'},active:'t12'};
 const LK='ritme.v1';
 try{const j=JSON.parse(localStorage.getItem(LK)||'null');if(j&&typeof j=='object')S=Object.assign(S,j)}catch(e){}
 let ref=null,dbReady=false,writing=false,again=false,tmr=0;
@@ -369,7 +386,7 @@ async function push(){
       clearTimeout(to);
       if(snap.exists){
         const d=snap.data();
-        S={plans:Array.isArray(d.plans)?d.plans.map(x=>({...x,kms:(x.kms||[]).map(k=>({...k}))})):[],runs:Array.isArray(d.runs)?d.runs.map(x=>({...x})):[],routes:Array.isArray(d.routes)?d.routes.map(x=>({...x,pts:(x.pts||[]).map(p=>[...p])})):[],checks:Array.isArray(d.checks)?d.checks.map(x=>({...x})):[],today:d.today?JSON.parse(JSON.stringify(d.today)):null,rhrBase:d.rhrBase||null,voice:d.voice?{...d.voice}:{on:1,every:5,auto:1,rate:1},active:d.active||'t12'};
+        S={plans:Array.isArray(d.plans)?d.plans.map(x=>({...x,kms:(x.kms||[]).map(k=>({...k}))})):[],runs:Array.isArray(d.runs)?d.runs.map(x=>({...x})):[],routes:Array.isArray(d.routes)?d.routes.map(x=>({...x,pts:(x.pts||[]).map(p=>[...p])})):[],checks:Array.isArray(d.checks)?d.checks.map(x=>({...x})):[],today:d.today?JSON.parse(JSON.stringify(d.today)):null,rhrBase:d.rhrBase||null,voice:d.voice?{...d.voice}:{on:1,every:5,auto:1,rate:1},prof:d.prof?{...d.prof}:{rest:56,max:190,age:34,sex:'m'},active:d.active||'t12'};
         try{localStorage.setItem(LK,JSON.stringify(S))}catch(e){}
         dbReady=true;$('sync').textContent='Tersimpan di akunmu';renderAll();
       }else if(!snap.metadata||!snap.metadata.fromCache){
@@ -517,6 +534,7 @@ $('bStop').onclick=()=>{
   say('Selesai. Waktu total '+sT(M)+(dist?', jarak '+spokenKm(dist)+' kilometer, pace rata-rata '+sP(M/dist):'')+(hrAvg?', H R rata-rata '+hrAvg:'')+'.'+(hrAvg?'':' Catat H R rata-rata dari jam di tab log.'),true);
   clearForm();$('fDate').value=today();if(dist)$('fDist').value=fn(dist,2).replace(',','.');if(M)$('fDur').value=ft(M);
   if(hrAvg){$('fHr').value=hrAvg;if(h1&&h2){$('fH1').value=h1;$('fH2').value=h2}}
+  if(useG){let acc=0;for(let i=1;i<Gp.pts.length&&Gp.pts[i].m<=M/2;i++)acc+=hav(Gp.pts[i-1],Gp.pts[i]);if(acc>0)$('fD1').value=(acc/1000).toFixed(2)}
   if(useG&&Gp.pts.length>=10){try{G=analyze(Gp.pts.map(q=>({la:q.la,lo:q.lo,el:q.el,t:q.t,hr:q.hr})),'Lari Ritme '+today());G.date=today();
     S.lastTrack={name:G.name,date:G.date,pts:thin(Gp.pts,900).map(q=>[+q.la.toFixed(6),+q.lo.toFixed(6),isFinite(q.el)?Math.round(q.el*10)/10:null,Math.round(q.t),isFinite(q.hr)?q.hr:null])};persist()}catch(e){}}
   const tc=S.today&&S.today.date==today()?S.today:null;
@@ -526,18 +544,26 @@ $('bStop').onclick=()=>{
 
 /* ================= LOG ================= */
 let editId=null;
-function metr(r){const sp=r.dist*1000/(r.dur/60),ef=r.hr?sp/r.hr:NaN,dr=r.h1&&r.h2?(r.h2-r.h1)/r.h1*100:NaN;return {pace:r.dur/r.dist,ef,dr}}
-function readForm(){return {date:$('fDate').value||today(),dist:num($('fDist').value),dur:pt($('fDur').value),hr:parseInt($('fHr').value)||0,h1:parseInt($('fH1').value)||0,h2:parseInt($('fH2').value)||0,rpe:parseInt($('fRpe').value)||0,shoe:$('fShoe').value.trim(),note:$('fNote').value.trim()}}
+const ZON=[[.5,'Z1','Pemulihan, pemanasan'],[.6,'Z2','Easy, long run, cross-training'],[.7,'Z3','Steady'],[.8,'Z4','Tempo, threshold'],[.9,'Z5','Interval pendek']];
+function prof(){const P=S.prof||(S.prof={rest:56,max:190,age:34,sex:'m'});return {rest:+P.rest||56,max:+P.max||(P.age?Math.round(208-.7*P.age):190),age:+P.age||0,sex:P.sex=='f'?'f':'m'}}
+function hrrOf(hr){const P=prof();return hr?(hr-P.rest)/(P.max-P.rest):NaN}
+function zoneOf(x){if(!isFinite(x))return '–';if(x<.5)return 'Z1';let z='Z1';for(const q of ZON)if(x>=q[0])z=q[1];return z}
+function trimpOf(dur,hr){const x=hrrOf(hr);if(!isFinite(x)||x<=0||!dur)return NaN;const P=prof(),k=P.sex=='f'?.86*Math.exp(1.67*x):.64*Math.exp(1.92*x);return dur/60*x*k}
+function trLevel(t){return !isFinite(t)?'':t<100?'ringan':t<150?'sedang':t<250?'berat':'sangat berat'}
+function metr(r){const sp=r.dist*1000/(r.dur/60),ef=r.hr?sp/r.hr:NaN,dr=r.h1&&r.h2?(r.h2-r.h1)/r.h1*100:NaN;
+  let dc=NaN,dcExact=false;if(r.h1&&r.h2){if(r.d1>0&&r.d1<r.dist){const e1=(r.d1*1000/(r.dur/120))/r.h1,e2=((r.dist-r.d1)*1000/(r.dur/120))/r.h2;dc=(e1-e2)/e1*100;dcExact=true}else dc=(1-r.h1/r.h2)*100}
+  const x=hrrOf(r.hr);return {pace:r.dur/r.dist,ef,dr,dc,dcExact,x,z:zoneOf(x),tr:trimpOf(r.dur,r.hr)}}
+function readForm(){return {date:$('fDate').value||today(),dist:num($('fDist').value),dur:pt($('fDur').value),hr:parseInt($('fHr').value)||0,h1:parseInt($('fH1').value)||0,h2:parseInt($('fH2').value)||0,d1:num($('fD1').value)||0,rpe:parseInt($('fRpe').value)||0,shoe:$('fShoe').value.trim(),note:$('fNote').value.trim()}}
 function calcForm(){const r=readForm();if(!(r.dist>0&&r.dur>0)){$('fCalc').textContent='';return}const m=metr(r);
-  $('fCalc').innerHTML=`Pace <b>${ft(m.pace)}/km</b>${r.hr?` · EF <b>${fn(m.ef,2)}</b>`:''}${isFinite(m.dr)?` · Drift <b class="${m.dr<5?'good':'bad'}">${m.dr>0?'+':''}${fn(m.dr,1)}%</b>`:''}`}
-['fDist','fDur','fHr','fH1','fH2'].forEach(i=>$(i).addEventListener('input',calcForm));
-function clearForm(){editId=null;['fDist','fDur','fHr','fH1','fH2','fRpe','fNote'].forEach(i=>$(i).value='');$('fDate').value=today();$('fTitle').textContent='Catat lari';$('bLog').textContent='Simpan ke log';calcForm()}
+  $('fCalc').innerHTML=`Pace <b>${ft(m.pace)}/km</b>${r.hr?` · EF <b>${fn(m.ef,2)}</b> · ${m.z} (${fn(m.x*100,0)}% HRR) · TRIMP <b>${fn(m.tr,0)}</b> ${trLevel(m.tr)}`:''}${isFinite(m.dc)?` · ${m.dcExact?'Decoupling':'Drift HR'} <b class="${m.dc<5?'good':'bad'}">${m.dc>0?'+':''}${fn(m.dc,1)}%</b>`:''}`}
+['fDist','fDur','fHr','fH1','fH2','fD1'].forEach(i=>$(i).addEventListener('input',calcForm));
+function clearForm(){editId=null;['fDist','fDur','fHr','fH1','fH2','fD1','fRpe','fNote'].forEach(i=>$(i).value='');$('fDate').value=today();$('fTitle').textContent='Catat lari';$('bLog').textContent='Simpan ke log';calcForm()}
 $('bClr').onclick=clearForm;
 $('bLog').onclick=()=>{const r=readForm();if(!(r.dist>0&&r.dur>0)){$('fCalc').textContent='Isi jarak dan waktu bergerak (mm:ss atau j:mm:ss).';return}
   if(editId){const i=S.runs.findIndex(x=>x.id==editId);if(i>=0)S.runs[i]={...r,id:editId}}else S.runs.push({...r,id:uid()});
   persist();clearForm();renderLog()};
 $('logList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const r=S.runs.find(x=>x.id==b.dataset.id);if(!r)return;
-  if(b.dataset.a=='edit'){editId=r.id;$('fDate').value=r.date;$('fDist').value=r.dist;$('fDur').value=ft(r.dur);$('fHr').value=r.hr||'';$('fH1').value=r.h1||'';$('fH2').value=r.h2||'';$('fRpe').value=r.rpe||'';$('fShoe').value=r.shoe||'';$('fNote').value=r.note||'';$('fTitle').textContent='Ubah lari '+r.date;$('bLog').textContent='Simpan perubahan';calcForm();$('fTitle').scrollIntoView({behavior:'smooth'})}
+  if(b.dataset.a=='edit'){editId=r.id;$('fDate').value=r.date;$('fDist').value=r.dist;$('fDur').value=ft(r.dur);$('fHr').value=r.hr||'';$('fH1').value=r.h1||'';$('fH2').value=r.h2||'';$('fD1').value=r.d1||'';$('fRpe').value=r.rpe||'';$('fShoe').value=r.shoe||'';$('fNote').value=r.note||'';$('fTitle').textContent='Ubah lari '+r.date;$('bLog').textContent='Simpan perubahan';calcForm();$('fTitle').scrollIntoView({behavior:'smooth'})}
   if(b.dataset.a=='del'){if(b.dataset.arm){S.runs=S.runs.filter(x=>x.id!=r.id);persist();renderLog()}else{b.dataset.arm=1;b.textContent='Yakin?'}}});
 $('bSeed').onclick=()=>{S.runs.push(
   {id:uid(),date:'2026-11-28',dist:7.10,dur:pt('57:54'),hr:157,h1:155,h2:158,rpe:0,shoe:'',note:'Morning run, Kemang. HR paruh = estimasi dari grafik.'},
@@ -546,11 +572,16 @@ function renderLog(){
   const rs=[...S.runs].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
   $('bSeed').classList.toggle('hide',rs.length>0);
   if(!rs.length){$('logList').innerHTML='<p class="small mute">Belum ada lari tercatat. Selesaikan sesi di tab Lari, atau isi form di atas.</p>'}
-  else $('logList').innerHTML=[...rs].reverse().map(r=>{const m=metr(r);return `<div class="it"><div><b>${esc(r.date)} · ${fn(r.dist,2)} km · ${ft(r.dur)}</b><div class="m">Pace ${ft(m.pace)}/km${r.hr?' · HR '+r.hr+' · EF '+fn(m.ef,2):''}${isFinite(m.dr)?' · drift '+(m.dr>0?'+':'')+fn(m.dr,1)+'%':''}${r.rpe?' · RPE '+r.rpe:''}${r.shoe?' · '+esc(r.shoe):''}</div>${r.note?`<div class="m">${esc(r.note)}</div>`:''}</div><div><button class="x" data-a="edit" data-id="${esc(r.id)}">Ubah</button><button class="x" data-a="del" data-id="${esc(r.id)}">Hapus</button></div></div>`}).join('');
+  else $('logList').innerHTML=[...rs].reverse().map(r=>{const m=metr(r);return `<div class="it"><div><b>${esc(r.date)} · ${fn(r.dist,2)} km · ${ft(r.dur)}</b><div class="m">Pace ${ft(m.pace)}/km${r.hr?' · HR '+r.hr+' ('+m.z+', '+fn(m.x*100,0)+'% HRR) · EF '+fn(m.ef,2)+' · TRIMP '+fn(m.tr,0):''}${isFinite(m.dc)?' · '+(m.dcExact?'decoupling ':'drift HR ')+(m.dc>0?'+':'')+fn(m.dc,1)+'%':''}${r.rpe?' · RPE '+r.rpe:''}${r.shoe?' · '+esc(r.shoe):''}</div>${r.note?`<div class="m">${esc(r.note)}</div>`:''}</div><div><button class="x" data-a="edit" data-id="${esc(r.id)}">Ubah</button><button class="x" data-a="del" data-id="${esc(r.id)}">Hapus</button></div></div>`}).join('');
   const wh=rs.filter(r=>r.hr),L=wh[wh.length-1],P=wh[wh.length-2];
-  if(L){const a=metr(L);$('kEf').textContent=fn(a.ef,2);$('kHr').textContent=L.hr;$('kDr').textContent=isFinite(a.dr)?(a.dr>0?'+':'')+fn(a.dr,1)+'%':'–';
+  if(L){const a=metr(L);$('kEf').textContent=fn(a.ef,2);$('kHr').textContent=L.hr;$('kDr').textContent=isFinite(a.dc)?(a.dc>0?'+':'')+fn(a.dc,1)+'%':'–';
     if(P){const b=metr(P),d=(a.ef-b.ef)/b.ef*100,dh=L.hr-P.hr;$('kEfD').textContent=(d>=0?'▲ ':'▼ ')+fn(Math.abs(d),0)+'% vs sebelumnya';$('kHrD').textContent=(dh>0?'▲ ':dh<0?'▼ ':'')+Math.abs(dh)+' bpm vs sebelumnya'}else{$('kEfD').textContent='';$('kHrD').textContent=''}}
   else{$('kEf').textContent='–';$('kHr').textContent='–';$('kDr').textContent='–';$('kEfD').textContent='';$('kHrD').textContent=''}
+  if(L){const a=metr(L);$('kTr').textContent=fn(a.tr,0);$('kTrD').textContent=trLevel(a.tr);$('kZn').textContent=a.z;$('kZnD').textContent=fn(a.x*100,0)+'% HRR'}else{['kTr','kTrD','kZn','kZnD'].forEach(i=>$(i).textContent=i.endsWith('D')?'':'–')}
+  const t0=dOf(today());t0.setDate(t0.getDate()-6);const lim=t0.getFullYear()+'-'+String(t0.getMonth()+1).padStart(2,'0')+'-'+String(t0.getDate()).padStart(2,'0');
+  const wk=rs.filter(r=>r.date>=lim&&r.date<=today()).reduce((s,r)=>{const t=metr(r).tr;return s+(isFinite(t)?t:0)},0);
+  $('kTw').textContent=wk?Math.round(wk):'0';$('kTwD').textContent=wk>300?'perlu pemulihan':wk>150?'cukup berat':wk?'aman':'belum ada lari';
+  renderZones();
   drawChart();
 }
 const svg=$('chart');
@@ -567,6 +598,12 @@ function drawChart(){
    pts.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p.ef)}" r="5" fill="#c63d2a" style="stroke:var(--card)" stroke-width="2"/>${i%every==0||i==pts.length-1?`<text x="${x(i)}" y="${H-8}" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">${esc(p.d.slice(5).split('-').reverse().join('/'))}</text>`:''}`).join('');
 }
 const ro=new ResizeObserver(drawChart);ro.observe(svg);
+
+function renderZones(){const P=prof();$('pRest').value=P.rest;$('pMax').value=P.max;$('pAge').value=P.age||'';$('pSex').value=P.sex;
+  $('pNote2').textContent=P.age?'Prediksi Tanaka: '+Math.round(208-.7*P.age)+' bpm':'';
+  $('zTab').innerHTML=ZON.map((q,i)=>{const lo=Math.round(P.rest+q[0]*(P.max-P.rest)),hi=Math.round(P.rest+(i<4?ZON[i+1][0]:1)*(P.max-P.rest));return `<tr><td><b>${q[1]}</b></td><td>${q[0]*100}–${(i<4?ZON[i+1][0]:1)*100}%</td><td class="r">${lo}–${hi}</td><td class="small">${q[2]}</td></tr>`}).join('')}
+['pRest','pMax','pAge','pSex'].forEach(id=>$(id).addEventListener('change',()=>{const v=id=>parseInt($(id).value);const r=v('pRest'),m=v('pMax'),a=v('pAge');
+  if(r>30&&r<110&&m>120&&m<230&&m>r){S.prof={rest:r,max:m,age:a>0&&a<100?a:0,sex:$('pSex').value};persist();renderLog();calcForm()}else{$('pNote2').textContent='Cek angka HR istirahat dan HR maks.'}}));
 
 /* ================= RUTE (GPX) ================= */
 if(!Array.isArray(S.routes))S.routes=[];
@@ -602,7 +639,8 @@ function analyze(pts,name){
     if(rem>50)splits.push({len:rem/1000,dur:mov-pm,hr:hn?hs/hn:NaN,el:isFinite(last.el)&&isFinite(e0)?last.el-e0:NaN});}
   let hr=NaN,h1=NaN,h2=NaN;const H=pts.filter(p=>isFinite(p.hr)&&p.hr>40),av=x=>x.reduce((s,p)=>s+p.hr,0)/x.length;
   if(H.length){hr=av(H);if(hasT&&mov>0){const A=H.filter(p=>p.m<=mov/2),B=H.filter(p=>p.m>mov/2);if(A.length&&B.length){h1=av(A);h2=av(B)}}}
-  return {name,date:hasT?localDate(pts[0].t):today(),dist:d/1000,dur:mov,gain,hr,h1,h2,splits,pts,hasT};
+  let d1=0;if(hasT&&mov>0){const q=pts.find(p=>p.m>=mov/2);if(q)d1=q.d/1000}
+  return {name,date:hasT?localDate(pts[0].t):today(),dist:d/1000,dur:mov,gain,hr,h1,h2,d1,splits,pts,hasT};
 }
 function thin(pts,n=280){if(pts.length<=n)return pts;const st=(pts.length-1)/(n-1),o=[];for(let i=0;i<n;i++)o.push(pts[Math.round(i*st)]);return o}
 const lerp=(a,b,f)=>Math.round(a+(b-a)*f);
@@ -648,7 +686,7 @@ $('gpxIn').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;
   const rd=new FileReader();rd.onload=()=>{try{G=parseGpx(String(rd.result));if(!G.name)G.name=f.name.replace(/\.(gpx|tcx)$/i,'');$('gMsg').textContent=G.hasT?'':'File ini hanya berisi rute tanpa waktu, jadi hanya bisa disimpan sebagai rute.';showG();$('gCard').scrollIntoView({behavior:'smooth'})}catch(err){$('gMsg').textContent=err.message||'Gagal membaca file.';$('gCard').classList.add('hide')}e.target.value=''};
   rd.onerror=()=>{$('gMsg').textContent='Gagal membaca file.'};rd.readAsText(f)});
 $('gLog').onclick=()=>{if(!G||!G.hasT)return;const r=x=>isFinite(x)?Math.round(x):0;
-  S.runs.push({id:uid(),date:G.date,dist:+G.dist.toFixed(2),dur:Math.round(G.dur),hr:r(G.hr),h1:r(G.h1),h2:r(G.h2),rpe:0,shoe:'',note:'GPX: '+G.name+' · elevasi +'+Math.round(G.gain)+' m · split '+G.splits.map(s=>ft(s.dur/s.len)).join(', '),gain:Math.round(G.gain)});
+  S.runs.push({id:uid(),date:G.date,dist:+G.dist.toFixed(2),dur:Math.round(G.dur),hr:r(G.hr),h1:r(G.h1),h2:r(G.h2),d1:G.d1?+G.d1.toFixed(2):0,rpe:0,shoe:'',note:'GPX: '+G.name+' · elevasi +'+Math.round(G.gain)+' m · split '+G.splits.map(s=>ft(s.dur/s.len)).join(', '),gain:Math.round(G.gain)});
   persist();renderLog();location.hash='log'};
 $('gSaveR').onclick=()=>{if(!G)return;
   if(!gNameArm){gNameArm=true;$('gNameWrap').classList.remove('hide');$('gRName').value=G.name||'Rute baru';$('gRName').focus();$('gSaveR').textContent='Simpan rute ini';return}
@@ -720,7 +758,7 @@ if(!Array.isArray(S.checks))S.checks=[];
 const dOf=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
 const ZN={g:['HIJAU','Siap: jalankan plan'],y:['KUNING','Kurangi intensitas'],o:['ORANYE','Easy run saja'],r:['MERAH','Istirahat atau cross-training'],x:['STOP','Jangan lari hari ini']};
 function daysSinceHard(){const t=dOf(today());let best=null;
-  for(const r of S.runs){if(!(r.dist>=10||r.hr>=165))continue;if(r.date>=today())continue;const dd=Math.round((t-dOf(r.date))/864e5);if(best==null||dd<best)best=dd}return best}
+  for(const r of S.runs){const tt=metr(r).tr;if(!(r.dist>=10||r.hr>=165||tt>=150))continue;if(r.date>=today())continue;const dd=Math.round((t-dOf(r.date))/864e5);if(best==null||dd<best)best=dd}return best}
 function baseRhr(){if(S.rhrBase)return S.rhrBase;const v=S.checks.filter(c=>c.date<today()&&c.rhr).slice(-7).map(c=>c.rhr);return v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length):null}
 function readCk(){const g=id=>$(id).value;return {sleep:num(g('cSleep')),shift:+g('cShift'),rhr:parseInt(g('cRhr'))||0,base:parseInt(g('cBase'))||0,sore:+g('cSore'),pain:+g('cPain'),ill:+g('cIll'),card:+g('cCard'),stress:+g('cStress'),urine:+g('cUrine'),fed:+g('cFed'),temp:num(g('cTemp')),rh:num(g('cRh')),sun:+g('cSun'),wbgt:num(g('cWbgt'))}}
 function wetBulb(T,RH){return T*Math.atan(.151977*Math.sqrt(RH+8.313659))+Math.atan(T+RH)-Math.atan(RH-1.676331)+.00391838*Math.pow(RH,1.5)*Math.atan(.023101*RH)-4.686035}
